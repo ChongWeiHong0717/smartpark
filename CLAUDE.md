@@ -1,0 +1,49 @@
+@AGENTS.md
+
+# SmartPark
+
+Web-based parking reservation and navigation system. The full requirements are in `docs/scope.md`. Read the relevant section before planning any feature.
+
+## Stack
+
+- Next.js (App Router) with TypeScript and Tailwind CSS
+- Prisma ORM 7 (not 8) with the `@prisma/adapter-mariadb` driver adapter
+- MariaDB from XAMPP: `smartpark` for development, `smartpark_test` for tests
+- Vitest for tests
+- Carpark map drawn as SVG from slot and node coordinates
+- Authentication uses server-side sessions and hashed passwords. Propose the library in the Phase 1 plan.
+
+## Commands
+
+Add these to `package.json` as the pieces are set up, and keep this list accurate.
+
+- `npm run dev` starts the app
+- `npm run jobs` runs the timed rules locally
+- `npm run db:seed` loads sample data
+- `npm test` runs tests
+
+## Rules
+
+- Roles are `customer`, `security` and `admin`. Check them on the server in every page, server action and route handler. Hiding a button is not access control.
+- Validate all input on the server.
+- Booking timings, fees, penalties, credit amounts and expiry are configurable settings, never hard-coded.
+- Slot assignment runs inside a database transaction with row locks (`SELECT ... FOR UPDATE`), so two bookings can never take the same slot.
+- Overlap checks include the gap between bookings.
+- Routes use Dijkstra on a directed graph. Assign the free, non-buffer slot with the shortest route.
+- Reservation status changes go through one service module that rejects invalid transitions.
+- Business logic lives in server-side service modules, not in React components.
+- The credit ledger is append-only. Calculate balances from its entries.
+- Store money as integers in sen.
+- Store times in UTC and show them in Asia/Kuala_Lumpur.
+- Payment is simulated. Do not add a real payment gateway.
+- Violation photos are stored outside `public/` and served only to the reporter, security and admins.
+- No hardware, indoor positioning or number plate recognition.
+
+## Way of working
+
+- Build one phase at a time and stop when it is done.
+- Write tests for every booking, status and money rule. Run database tests against `smartpark_test`.
+- Run the tests before saying a task is finished.
+- Explain any new package before installing it.
+- Never commit `.env` files.
+- If the scope is unclear or contradicts itself, ask instead of guessing.
