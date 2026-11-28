@@ -1,0 +1,151 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// In-memory cookie jar standing in for next/headers.
+const jar = new Map<string, string>();
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined),
+    set: (name: string, value: string) => void jar.set(name, value),
+    delete: (name: string) => void jar.delete(name),
+  }),
+}));
+
+class RedirectSignal extends Error {
+  constructor(public readonly to: string) {
+    super(`redirect:${to}`);
+  }
+}
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new RedirectSignal(to);
+  },
+}));
+vi.mock("next/cache", () => ({ refresh: vi.fn() }));
+
+import { db } from "@/lib/db";
+import { SESSION_COOKIE } from "@/lib/auth/cookies";
+import { createSession, hashToken } from "@/lib/auth/session";
+import { AuthorizationError, type Role } from "@/lib/roles";
+import { loginAction, logoutAction, registerAction } from "@/app/(auth)/actions";
+import { addVehicleAction, removeVehicleAction } from "@/app/customer/vehicles/actions";
+import { createSecurityUserAction, setUserActiveAction } from "@/app/admin/users/actions";
+import { createUser, resetDb } from "./support/db";
+
+function form(values: Record<string, string>): FormData {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(values)) fd.set(k, v);
+  return fd;
+}
+
+async function signInAs(role: Role) {
+  const user = await createUser(role);
+  const { token } = await createSession(user.id);
+  jar.set(SESSION_COOKIE, token);
+  return user;
+}
+
+beforeEach(async () => {
+  jar.clear();
+  await resetDb();
+});
+
+const vehicleForm = () => form({ plateNumber: "WXY1234" });
+const securityForm = () => form({ name: "Guard", email: "guard@test.local", password: "password123" });
+
+describe("unauthenticated requests", () => {
+  it.each([
+    ["addVehicleAction", () => addVehicleAction(undefined, vehicleForm())],
+    ["removeVehicleAction", () => removeVehicleAction(undefined, form({ vehicleId: "1" }))],
+    ["createSecurityUserAction", () => createSecurityUserAction(undefined, securityForm())],
+    ["setUserActiveAction", () => setUserActiveAction(undefined, form({ userId: "1", active: "false" }))],
+  ])("%s redirects to /login", async (_name, call) => {
+    await expect(call()).rejects.toMatchObject({ to: "/login" });
+  });
+
+  it("a forged cookie is treated as logged out", async () => {
+    jar.set(SESSION_COOKIE, "forged-token");
+    await expect(addVehicleAction(undefined, vehicleForm())).rejects.toMatchObject({ to: "/login" });
+  });
+});
+
+describe("wrong role", () => {
+  it.each(["security", "admin"] as const)("%s cannot add vehicles", async (role) => {
+    await signInAs(role);
+    await expect(addVehicleAction(undefined, vehicleForm())).rejects.toThrow(AuthorizationError);
+    expect(await db.vehicle.count()).toBe(0);
+  });
+
+  it.each(["customer", "security"] as const)("%s cannot create security accounts or disable users", async (role) => {
+    const actor = await signInAs(role);
+    const victim = await createUser("customer");
+    await expect(createSecurityUserAction(undefined, securityForm())).rejects.toThrow(AuthorizationError);
+    await expect(
+      setUserActiveAction(undefined, form({ userId: String(victim.id), active: "false" })),
+    ).rejects.toThrow(AuthorizationError);
+
+    expect(await db.user.count({ where: { role: "security", NOT: { id: actor.id } } })).toBe(0);
+    expect((await db.user.findUniqueOrThrow({ where: { id: victim.id } })).isActive).toBe(true);
+  });
+});
+
+describe("right role", () => {
+  it("customer adds a vehicle; invalid input returns field errors", async () => {
+    await signInAs("customer");
+    expect(await addVehicleAction(undefined, vehicleForm())).toMatchObject({ ok: true });
+    const bad = await addVehicleAction(undefined, form({ plateNumber: "##" }));
+    expect(bad?.errors?.plateNumber?.length).toBeGreaterThan(0);
+    expect(await db.vehicle.count()).toBe(1);
+  });
+
+  it("admin creates a security account; invalid input returns field errors", async () => {
+    await signInAs("admin");
+    expect(await createSecurityUserAction(undefined, securityForm())).toMatchObject({ ok: true });
+    const bad = await createSecurityUserAction(undefined, form({ name: "", email: "x", password: "1" }));
+    expect(Object.keys(bad?.errors ?? {})).toEqual(expect.arrayContaining(["name", "email", "password"]));
+  });
+
+  it("admin rejects a malformed active flag", async () => {
+    await signInAs("admin");
+    const target = await createUser("customer");
+    expect(await setUserActiveAction(undefined, form({ userId: String(target.id), active: "maybe" }))).toEqual({
+      message: "Invalid request.",
+    });
+  });
+});
+
+describe("login, register and logout", () => {
+  it("login sets a session cookie and redirects to the role's home", async () => {
+    const user = await createUser("security", { email: "guard@test.local" });
+    await expect(
+      loginAction(undefined, form({ email: "guard@test.local", password: user.password })),
+    ).rejects.toMatchObject({ to: "/security" });
+
+    const token = jar.get(SESSION_COOKIE)!;
+    expect(await db.session.findUnique({ where: { id: hashToken(token) } })).not.toBeNull();
+  });
+
+  it("login failure sets no cookie", async () => {
+    await createUser("customer", { email: "c@test.local" });
+    const result = await loginAction(undefined, form({ email: "c@test.local", password: "wrongpassword" }));
+    expect(result?.message).toBeTruthy();
+    expect(jar.has(SESSION_COOKIE)).toBe(false);
+  });
+
+  it("register creates a customer, ignores a role field and logs in", async () => {
+    await expect(
+      registerAction(
+        undefined,
+        form({ name: "Ali", email: "ali@test.local", password: "password123", confirmPassword: "password123", role: "admin" }),
+      ),
+    ).rejects.toMatchObject({ to: "/customer" });
+    expect((await db.user.findUniqueOrThrow({ where: { email: "ali@test.local" } })).role).toBe("customer");
+    expect(jar.has(SESSION_COOKIE)).toBe(true);
+  });
+
+  it("logout deletes the session row and the cookie", async () => {
+    await signInAs("customer");
+    await expect(logoutAction()).rejects.toMatchObject({ to: "/login" });
+    expect(jar.has(SESSION_COOKIE)).toBe(false);
+    expect(await db.session.count()).toBe(0);
+  });
+});

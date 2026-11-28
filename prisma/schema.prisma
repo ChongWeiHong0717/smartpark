@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  customer
+  security
+  admin
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  /// Always stored lowercased.
+  email        String    @unique @db.VarChar(191)
+  name         String    @db.VarChar(100)
+  passwordHash String    @db.VarChar(255)
+  role         Role
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  sessions     Session[]
+  vehicles     Vehicle[]
+}
+
+model Session {
+  /// SHA-256 hex digest of the session token. The raw token is only in the cookie.
+  id        String   @id @db.Char(64)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Vehicle {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Normalized: uppercase, no spaces or hyphens.
+  plateNumber String   @db.VarChar(10)
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, plateNumber])
+}
