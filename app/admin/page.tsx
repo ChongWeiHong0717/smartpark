@@ -22,6 +22,12 @@ async function AdminHome() {
           Manage users
         </Link>
       </Card>
+      <Card title="Carparks">
+        <p className="text-slate-600">Add carparks and design each one&apos;s layout, from the entry gate to the parking slots.</p>
+        <Link href="/admin/carparks" className="mt-3 inline-block font-medium text-blue-700 hover:underline">
+          Manage carparks
+        </Link>
+      </Card>
     </AppShell>
   );
 }

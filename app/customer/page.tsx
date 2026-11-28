@@ -29,8 +29,11 @@ async function CustomerHome() {
           Manage vehicles
         </Link>
       </Card>
-      <Card title="Bookings">
-        <p className="text-slate-600">Booking a parking space is coming soon.</p>
+      <Card title="Carparks">
+        <p className="text-slate-600">See the carparks and their layouts. Booking is coming soon.</p>
+        <Link href="/carparks" className="mt-3 inline-block font-medium text-blue-700 hover:underline">
+          View carparks
+        </Link>
       </Card>
     </AppShell>
   );

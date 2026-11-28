@@ -48,3 +48,104 @@ model Vehicle {
 
   @@unique([userId, plateNumber])
 }
+
+// ---------- Phase 2: maps ----------
+
+enum Dir {
+  N
+  E
+  S
+  W
+}
+
+enum CellKind {
+  road
+  oneway
+  obstacle
+  entrance
+  exit
+}
+
+enum NavNodeKind {
+  road
+  entrance
+  exit
+  slot
+}
+
+model Carpark {
+  id            Int          @id @default(autoincrement())
+  name          String       @unique @db.VarChar(60)
+  gridWidth     Int          @default(20)
+  gridHeight    Int          @default(12)
+  /// Booking fee per hour, in sen.
+  hourlyRateSen Int
+  layoutVersion Int          @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  cells         LayoutCell[]
+  slots         Slot[]
+  navNodes      NavNode[]
+  navEdges      NavEdge[]
+}
+
+model LayoutCell {
+  carparkId Int
+  carpark   Carpark  @relation(fields: [carparkId], references: [id], onDelete: Cascade)
+  x         Int
+  y         Int
+  kind      CellKind
+  /// Set only for one-way cells: the direction traffic must leave the cell.
+  direction Dir?
+
+  @@id([carparkId, x, y])
+}
+
+model Slot {
+  id            Int       @id @default(autoincrement())
+  carparkId     Int
+  carpark       Carpark   @relation(fields: [carparkId], references: [id], onDelete: Cascade)
+  label         String    @db.VarChar(10)
+  x             Int
+  y             Int
+  /// The side of the slot that opens onto the road.
+  facing        Dir
+  isBuffer      Boolean   @default(false)
+  isUnavailable Boolean   @default(false)
+  /// Derived on layout save: route length from the entrance, null when unreachable.
+  routeDistance Int?
+  navNodes      NavNode[]
+
+  @@unique([carparkId, x, y])
+  @@unique([carparkId, label])
+}
+
+/// Derived from the layout on every save.
+model NavNode {
+  id        Int         @id @default(autoincrement())
+  carparkId Int
+  carpark   Carpark     @relation(fields: [carparkId], references: [id], onDelete: Cascade)
+  x         Int
+  y         Int
+  kind      NavNodeKind
+  slotId    Int?
+  slot      Slot?       @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  outgoing  NavEdge[]   @relation("from")
+  incoming  NavEdge[]   @relation("to")
+
+  @@unique([carparkId, x, y])
+}
+
+/// Directed connection between two nav nodes, derived on every save.
+model NavEdge {
+  id        Int     @id @default(autoincrement())
+  carparkId Int
+  carpark   Carpark @relation(fields: [carparkId], references: [id], onDelete: Cascade)
+  fromId    Int
+  from      NavNode @relation("from", fields: [fromId], references: [id], onDelete: Cascade)
+  toId      Int
+  to        NavNode @relation("to", fields: [toId], references: [id], onDelete: Cascade)
+  weight    Int
+
+  @@unique([fromId, toId])
+}

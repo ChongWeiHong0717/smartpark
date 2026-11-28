@@ -29,7 +29,10 @@ import { AuthorizationError, type Role } from "@/lib/roles";
 import { loginAction, logoutAction, registerAction } from "@/app/(auth)/actions";
 import { addVehicleAction, removeVehicleAction } from "@/app/customer/vehicles/actions";
 import { createSecurityUserAction, setUserActiveAction } from "@/app/admin/users/actions";
+import { saveLayoutAction } from "@/app/admin/carparks/[id]/layout/actions";
+import { createCarparkAction, deleteCarparkAction, updateCarparkAction } from "@/app/admin/carparks/actions";
 import { createUser, resetDb } from "./support/db";
+import { createCarpark } from "./support/map";
 
 function form(values: Record<string, string>): FormData {
   const fd = new FormData();
@@ -110,6 +113,54 @@ describe("right role", () => {
     expect(await setUserActiveAction(undefined, form({ userId: String(target.id), active: "maybe" }))).toEqual({
       message: "Invalid request.",
     });
+  });
+});
+
+describe("carpark and layout actions", () => {
+  const layout = { width: 5, height: 5, cells: [{ x: 0, y: 0, kind: "entrance" }], slots: [] };
+  const details = () => form({ name: "Basement 1", hourlyRate: "3.00" });
+
+  it("redirect to /login without a session", async () => {
+    await expect(saveLayoutAction(1, 0, layout)).rejects.toMatchObject({ to: "/login" });
+    await expect(createCarparkAction(undefined, details())).rejects.toMatchObject({ to: "/login" });
+    await expect(updateCarparkAction(undefined, form({ carparkId: "1", name: "A", hourlyRate: "1" }))).rejects.toMatchObject({
+      to: "/login",
+    });
+    await expect(deleteCarparkAction(undefined, form({ carparkId: "1" }))).rejects.toMatchObject({ to: "/login" });
+  });
+
+  it.each(["customer", "security"] as const)("refuse %s users without writing", async (role) => {
+    await signInAs(role);
+    const carpark = await createCarpark();
+    const id = String(carpark.id);
+    await expect(saveLayoutAction(carpark.id, 0, layout)).rejects.toThrow(AuthorizationError);
+    await expect(createCarparkAction(undefined, details())).rejects.toThrow(AuthorizationError);
+    await expect(updateCarparkAction(undefined, form({ carparkId: id, name: "X", hourlyRate: "1" }))).rejects.toThrow(
+      AuthorizationError,
+    );
+    await expect(deleteCarparkAction(undefined, form({ carparkId: id }))).rejects.toThrow(AuthorizationError);
+    expect(await db.carpark.findMany({ select: { name: true } })).toEqual([{ name: "Test Carpark" }]);
+    expect(await db.layoutCell.count()).toBe(0);
+  });
+
+  it("let admins create, edit, lay out and delete; invalid input returns field errors", async () => {
+    await signInAs("admin");
+    expect(await createCarparkAction(undefined, details())).toMatchObject({ ok: true });
+    const bad = await createCarparkAction(undefined, form({ name: "", hourlyRate: "abc" }));
+    expect(Object.keys(bad?.errors ?? {})).toEqual(["name"]);
+
+    const carpark = await db.carpark.findFirstOrThrow();
+    const id = String(carpark.id);
+    expect(await updateCarparkAction(undefined, form({ carparkId: id, name: "Level G", hourlyRate: "4" }))).toMatchObject({
+      ok: true,
+    });
+    expect(await updateCarparkAction(undefined, form({ carparkId: id, name: "Level G", hourlyRate: "x" }))).toMatchObject({
+      errors: { hourlyRate: expect.any(Array) },
+    });
+    expect((await saveLayoutAction(carpark.id, 0, layout)).ok).toBe(true);
+    expect(await saveLayoutAction(carpark.id, 1, { nonsense: true })).toMatchObject({ ok: false });
+    expect(await deleteCarparkAction(undefined, form({ carparkId: id }))).toEqual({ ok: true });
+    expect(await db.carpark.count()).toBe(0);
   });
 });
 

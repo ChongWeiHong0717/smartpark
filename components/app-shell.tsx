@@ -8,22 +8,38 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
   customer: [
     { href: "/customer", label: "Home" },
     { href: "/customer/vehicles", label: "Vehicles" },
+    { href: "/carparks", label: "Carparks" },
   ],
-  security: [{ href: "/security", label: "Home" }],
+  security: [
+    { href: "/security", label: "Home" },
+    { href: "/carparks", label: "Carparks" },
+  ],
   admin: [
     { href: "/admin", label: "Home" },
     { href: "/admin/users", label: "Users" },
+    { href: "/admin/carparks", label: "Carparks" },
   ],
 };
 
 const ROLE_LABEL: Record<Role, string> = { customer: "Customer", security: "Security", admin: "Administrator" };
 
 /** Page chrome for signed-in users. Receives an already-verified user; it does no auth itself. */
-export function AppShell({ user, title, children }: { user: SessionUser; title: string; children: ReactNode }) {
+export function AppShell({
+  user,
+  title,
+  wide = false,
+  children,
+}: {
+  user: SessionUser;
+  title: string;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  const width = wide ? "max-w-7xl" : "max-w-3xl";
   return (
     <div className="flex min-h-full flex-1 flex-col bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className={`mx-auto flex w-full ${width} flex-wrap items-center justify-between gap-3 px-4 py-3`}>
           <Link href="/" className="text-lg font-bold text-blue-700">
             SmartPark
           </Link>
@@ -38,7 +54,7 @@ export function AppShell({ user, title, children }: { user: SessionUser; title: 
             </form>
           </div>
         </div>
-        <nav className="mx-auto flex w-full max-w-3xl gap-4 px-4 pb-2 text-sm">
+        <nav className={`mx-auto flex w-full ${width} gap-4 px-4 pb-2 text-sm`}>
           {NAV[user.role].map((item) => (
             <Link key={item.href} href={item.href} className="py-1 text-slate-600 hover:text-blue-700">
               {item.label}
@@ -46,7 +62,7 @@ export function AppShell({ user, title, children }: { user: SessionUser; title: 
           ))}
         </nav>
       </header>
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4">
+      <main className={`mx-auto flex w-full ${width} flex-col gap-6 p-4`}>
         <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
         {children}
       </main>

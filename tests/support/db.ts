@@ -4,7 +4,16 @@ import type { Role } from "@/lib/roles";
 
 /** Empties every table in smartpark_test, children before parents. Add new models here. */
 export async function resetDb(): Promise<void> {
-  await db.$transaction([db.session.deleteMany(), db.vehicle.deleteMany(), db.user.deleteMany()]);
+  await db.$transaction([
+    db.navEdge.deleteMany(),
+    db.navNode.deleteMany(),
+    db.slot.deleteMany(),
+    db.layoutCell.deleteMany(),
+    db.carpark.deleteMany(),
+    db.session.deleteMany(),
+    db.vehicle.deleteMany(),
+    db.user.deleteMany(),
+  ]);
 }
 
 let counter = 0;

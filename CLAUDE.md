@@ -19,8 +19,8 @@ Add these to `package.json` as the pieces are set up, and keep this list accurat
 
 - `npm run dev` starts the app
 - `npm run jobs` runs the timed rules locally (not added yet; comes with the timed-rules phase)
-- `npm run db:migrate` creates and applies a migration on `smartpark` (`prisma migrate dev`)
-- `npm run db:seed` loads sample data (demo admin, security and customer accounts)
+- `npm run db:migrate` creates and applies a migration on `smartpark` and regenerates the Prisma client. Restart `npm run dev` afterwards: the dev server caches the old client
+- `npm run db:seed` loads sample data (demo accounts and two carpark layouts); safe to rerun, it leaves edited layouts alone
 - `npm test` runs tests against `smartpark_test` (migrations are applied automatically)
 - `npm run lint` and `npx tsc --noEmit` check the code
 
