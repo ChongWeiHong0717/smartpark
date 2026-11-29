@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { routesFromEntrance, type Route } from "@/lib/map/route";
 import { pointKey, type Layout, type SlotDraft } from "@/lib/map/types";
 import { validateLayout, type Issue } from "@/lib/map/validate";
 import { assertRole, type Actor } from "@/lib/roles";
@@ -13,6 +14,8 @@ export type CarparkLayout = {
   carpark: { id: number; name: string; hourlyRateSen: number; layoutVersion: number };
   layout: Layout;
   routeDistances: Record<string, number | null>;
+  /** Route from the entry gate per slot key; null when unreachable. */
+  routes: Record<string, Route | null>;
 };
 
 export type SaveLayoutResult =
@@ -53,6 +56,13 @@ async function loadLayout(id: number): Promise<CarparkLayout | null> {
     };
   });
 
+  const layout: Layout = {
+    width: carpark.gridWidth,
+    height: carpark.gridHeight,
+    cells: carpark.cells.map((c) => ({ x: c.x, y: c.y, kind: c.kind, direction: c.direction })),
+    slots,
+  };
+
   return {
     carpark: {
       id: carpark.id,
@@ -60,13 +70,9 @@ async function loadLayout(id: number): Promise<CarparkLayout | null> {
       hourlyRateSen: carpark.hourlyRateSen,
       layoutVersion: carpark.layoutVersion,
     },
-    layout: {
-      width: carpark.gridWidth,
-      height: carpark.gridHeight,
-      cells: carpark.cells.map((c) => ({ x: c.x, y: c.y, kind: c.kind, direction: c.direction })),
-      slots,
-    },
+    layout,
     routeDistances,
+    routes: routesFromEntrance(layout),
   };
 }
 

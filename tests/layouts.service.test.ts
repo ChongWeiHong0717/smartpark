@@ -145,4 +145,17 @@ describe("getCarparkLayout", () => {
     expect(await getCarparkLayout(admin, 99999)).toBeNull();
     expect(await getCarparkLayout(admin, "abc")).toBeNull();
   });
+
+  it("returns a route from the entry gate for every slot, matching its stored distance", async () => {
+    const { admin, carpark, layout } = await setup();
+    await saveLayout(admin, carpark.id, 0, layout);
+    const customer = await createUser("customer");
+    const result = (await getCarparkLayout(customer, carpark.id))!;
+    for (const s of result.layout.slots) {
+      const route = result.routes[s.key]!;
+      expect(route[0]).toEqual({ x: 0, y: 1 });
+      expect(route.at(-1)).toEqual({ x: s.x, y: s.y });
+      expect(route.length - 1).toBe(result.routeDistances[s.key]);
+    }
+  });
 });

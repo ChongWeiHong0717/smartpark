@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
-import { CarparkMapSvg, MapLegend } from "@/components/map/map-svg";
+import { RoutePreview } from "@/components/map/route-preview";
 import { Card, PageSkeleton } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
 import { formatRM } from "@/lib/money";
@@ -53,10 +53,7 @@ async function CarparkContent({ params }: { params: PageProps<"/carparks/[id]">[
         {slots.length === 0 ? (
           <p className="text-slate-600">This carpark&apos;s layout has not been set up yet.</p>
         ) : (
-          <div className="flex flex-col gap-3">
-            <CarparkMapSvg layout={data.layout} title={`Layout of ${data.carpark.name}`} />
-            <MapLegend />
-          </div>
+          <RoutePreview layout={data.layout} routes={data.routes} title={`Layout of ${data.carpark.name}`} />
         )}
       </Card>
     </AppShell>

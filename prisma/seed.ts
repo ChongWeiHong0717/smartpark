@@ -7,6 +7,7 @@ import { parseAsciiLayout } from "@/lib/map/ascii";
 import type { Role } from "@/lib/roles";
 import { createCarpark } from "@/services/carparks";
 import { saveLayout } from "@/services/layouts";
+import { SEED_CARPARKS } from "./seed-layouts";
 
 if (process.env.NODE_ENV === "production") {
   throw new Error("Refusing to seed demo data in production.");
@@ -21,25 +22,6 @@ const ACCOUNTS: { email: string; name: string; role: Role; password: string; pla
     role: "customer",
     password: "customer12345",
     plates: ["WXY1234", "VAB5678"],
-  },
-];
-
-// Layouts. E entry gate, X exit gate, = road, > < ^ v one-way, # obstacle, S slot, B buffer, U unavailable.
-const CARPARKS: { name: string; hourlyRate: string; prefix: string; rows: string[] }[] = [
-  {
-    name: "Main Carpark",
-    hourlyRate: "3.00",
-    prefix: "A",
-    rows: [
-      "################",
-      "#SSSSSSSSSSSSSS#",
-      "E==============#",
-      "#SSSSSSBB#SSSS=#",
-      "##############=#",
-      "#SSSSSSSSSSSSU=#",
-      "X<<<<<<<<<<<<<<#",
-      "################",
-    ],
   },
 ];
 
@@ -64,7 +46,7 @@ async function seedAccounts() {
 }
 
 async function seedCarparks(admin: { id: number; role: Role }) {
-  for (const { name, hourlyRate, prefix, rows } of CARPARKS) {
+  for (const { name, hourlyRate, prefix, rows } of SEED_CARPARKS) {
     let carpark = await db.carpark.findUnique({ where: { name } });
     if (!carpark) {
       const created = await createCarpark(admin, { name, hourlyRate });
