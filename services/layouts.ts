@@ -112,6 +112,21 @@ export async function saveLayout(
       if (locked.length === 0) return { status: "missing" as const };
       if (Number(locked[0]!.layoutVersion) !== version.data) return { status: "conflict" as const };
 
+      // A slot with an active booking cannot be removed, made unavailable or turned into a buffer slot.
+      const draftById = new Map(layout.slots.flatMap((s) => (s.id === undefined ? [] : [[s.id, s] as const])));
+      const busy = await tx.reservation.findMany({
+        where: { carparkId: id.data, status: { in: ["booked", "checked_in"] }, slotId: { not: null } },
+        select: { slotId: true, slotLabel: true },
+        distinct: ["slotId"],
+      });
+      const blocked = busy.filter((r) => {
+        const draft = draftById.get(r.slotId!);
+        return !draft || draft.isUnavailable || draft.isBuffer;
+      });
+      if (blocked.length > 0) {
+        return { status: "busy" as const, labels: blocked.map((r) => r.slotLabel).sort() };
+      }
+
       // Cells: replace wholesale.
       await tx.layoutCell.deleteMany({ where: { carparkId: id.data } });
       if (layout.cells.length > 0) {
@@ -191,11 +206,17 @@ export async function saveLayout(
       });
       return { status: "saved" as const };
     },
-    { timeout: 20_000 },
+    { timeout: 20_000, isolationLevel: "ReadCommitted" },
   );
 
   if (outcome.status === "missing") return { ok: false, error: CARPARK_NOT_FOUND };
   if (outcome.status === "conflict") return { ok: false, error: LAYOUT_CONFLICT, conflict: true };
+  if (outcome.status === "busy") {
+    return {
+      ok: false,
+      error: `${outcome.labels.join(", ")} ${outcome.labels.length === 1 ? "has" : "have"} active bookings, so ${outcome.labels.length === 1 ? "it" : "they"} cannot be removed, made unavailable or turned into buffer slots yet.`,
+    };
+  }
 
   const saved = (await loadLayout(id.data))!;
   return { ok: true, data: { ...saved, warnings: validation.warnings } };

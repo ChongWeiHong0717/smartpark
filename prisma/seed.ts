@@ -63,9 +63,23 @@ async function seedCarparks(admin: { id: number; role: Role }) {
   }
 }
 
+/** Gives the demo customer RM 50 of credit, only while they have no ledger entries at all. */
+async function seedCredits() {
+  const customer = await db.user.findUniqueOrThrow({ where: { email: "customer@smartpark.local" } });
+  if ((await db.creditEntry.count({ where: { userId: customer.id } })) > 0) {
+    console.log("credits   demo customer already has transactions, left unchanged");
+    return;
+  }
+  await db.creditEntry.create({
+    data: { userId: customer.id, amountSen: 5000, kind: "topup", note: "Demo top-up (seed)", createdById: customer.id },
+  });
+  console.log("credits   demo customer topped up RM 50.00");
+}
+
 async function main() {
   const admin = await seedAccounts();
   await seedCarparks(admin);
+  await seedCredits();
 }
 
 main()

@@ -7,6 +7,7 @@ import { carparkDetailsSchema } from "@/lib/validation/map";
 
 export const NAME_TAKEN = "Another carpark already has this name.";
 export const CARPARK_NOT_FOUND = "Carpark not found.";
+export const CARPARK_HAS_BOOKINGS = "This carpark has bookings, so it cannot be deleted.";
 
 export type CarparkSummary = {
   id: number;
@@ -85,11 +86,13 @@ export async function updateCarpark(
   }
 }
 
-/** Deletes a carpark with its layout, slots and navigation graph. */
+/** Deletes a carpark with its layout, slots and navigation graph. Carparks with booking history are kept. */
 export async function deleteCarpark(actor: Actor, carparkId: unknown): Promise<ServiceResult<null>> {
   assertRole(actor, "admin");
   const id = idSchema.safeParse(carparkId);
   if (!id.success) return fail(CARPARK_NOT_FOUND);
+  const bookings = await db.reservation.count({ where: { carparkId: id.data } });
+  if (bookings > 0) return fail(CARPARK_HAS_BOOKINGS);
   const { count } = await db.carpark.deleteMany({ where: { id: id.data } });
   return count === 1 ? ok(null) : fail(CARPARK_NOT_FOUND);
 }

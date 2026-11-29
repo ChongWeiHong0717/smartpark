@@ -25,8 +25,8 @@ There are three roles, each limited to its own functions through role-based acce
 
 | Role | Responsibilities |
 | --- | --- |
-| Customer | Register, log in and add vehicle plate numbers. Browse carparks, book, pay (simulated), cancel and view reservations. Check in and out. Follow the route. Report an occupied slot with photos, track the report and use parking credits. |
-| Security personnel | View reports and photo evidence, verify on site, approve or reject with a reason, record penalties against the offending plate and update case status. |
+| Customer | Register, log in and add vehicle plate numbers. Top up parking credits (simulated payment). Browse carparks, book (paid from credits), cancel and view reservations. Check in and out. Follow the route. Report an occupied slot with photos and track the report. |
+| Security personnel | View reports and photo evidence, verify on site, approve or reject with a reason, record penalties against the offending plate and update case status. Confirm overstaying cars have left and record overstay charges paid at the security office. |
 | Administrator | Manage customers, security accounts, carparks, slots, buffer slots and map data. Configure fees, booking rules, penalties and compensation. View reservations, reports, transactions and system records. |
 
 ## System modules
@@ -64,12 +64,16 @@ Seven modules cover the full cycle from booking to dispute resolution.
 - Keep report status, security decision, reason and investigation notes.
 - If the vehicle leaves before security arrives, allow approval only when the photos clearly show plate and slot. Otherwise, reject.
 
-### F. Payment, penalty and compensation
+### F. Credits, payment, penalty and compensation
 
-- Simulate payment and keep a ledger of fees, refunds and credits.
+- Customers pay for parking with credits. They top up credits in the app through a simulated payment; no real payment gateway is used.
+- Booking deducts the fee from credits immediately. A booking is refused when the balance is too low, and the customer is pointed to top up.
+- The fee is the carpark's hourly rate for every started hour of the chosen duration.
+- Keep an append-only ledger of top-ups, booking charges, refunds, overstay charges and compensation. Balances are calculated from it.
+- Overstay is charged at check-out at an administrator-configured higher rate per started hour, taken from credits. Any part the credits do not cover is recorded as an outstanding charge. The customer pays it by card at the exit gate (simulated) or at the security office, where security records it. New bookings are blocked until it is paid. The balance never goes below zero.
 - Record an administrator-configured penalty against the offending plate. For unregistered vehicles, the record is kept and collection is out of scope.
 - On approval, award the configured credit amount automatically, whether or not the penalty is collected.
-- Credits apply to future bookings, cannot be withdrawn and expire after 12 months.
+- Credits cannot be withdrawn. Topped-up and refunded credits never expire; compensation credits expire after a configurable period (default 12 months).
 
 ### G. Administration
 
@@ -83,22 +87,21 @@ Every reservation has one status, and the timing values below are proposed defau
 
 | Status | Meaning | Next status |
 | --- | --- | --- |
-| Pending payment | Slot held while the customer pays | Booked or Expired |
-| Booked | Paid and confirmed | Checked in, Cancelled or No-show |
+| Booked | Paid from credits and confirmed | Checked in, Cancelled or No-show |
 | Checked in | Customer has arrived | Completed, or Cancelled if the slot is occupied and no other is free |
 | Completed | Customer has left | Final |
 | Cancelled | Ended by the customer or the system | Final |
 | No-show | Customer did not check in within the grace period | Final |
-| Expired | Payment hold ran out | Final |
 
 | Rule | Default |
 | --- | --- |
-| Payment hold | An unpaid booking expires after 10 minutes |
+| Booking step | Start times and durations move in 15-minute steps |
+| Fee | Hourly rate for every started hour |
 | Early check-in | Up to 15 minutes before the start time, if the slot is free |
 | Grace period | No check-in within 15 minutes after the start marks a no-show, releases the slot and gives no refund |
 | Cancellation | Full refund as credits up to 1 hour before the start; no cancellation after that |
 | Gap between bookings | 15 minutes on the same slot |
-| Overstay | No check-out by the end time flags the booking, charges a simulated overstay fee and keeps the slot occupied |
+| Overstay | No check-out by the end time flags the booking and keeps the slot occupied. At check-out, every started hour past the end is charged at 200% of the hourly rate from credits; any shortfall is paid at the exit gate or security office |
 | Early check-out | Releases the slot, with no refund |
 
 An overstay is a flag on a checked-in booking, not a separate status. It ends when the customer checks out or security confirms the vehicle has left.
@@ -109,11 +112,11 @@ The customer's parking is resolved first, and the violation case follows separat
 
 ### Normal booking
 
-1. Customer selects a carpark, vehicle, date and time.
-2. System checks availability and holds the nearest free slot.
-3. Customer completes simulated payment, and the booking is confirmed.
+1. Customer tops up credits if needed (simulated payment).
+2. Customer selects a carpark, vehicle, date, start time and duration.
+3. System assigns the nearest free slot and deducts the fee from credits in one step, and the booking is confirmed.
 4. On arrival, the customer checks in and follows the route.
-5. Customer checks out when leaving, and the booking is completed.
+5. Customer checks out when leaving, and the booking is completed. A late check-out is charged the overstay fee from credits, and any shortfall is paid at the exit gate or security office.
 
 ### Assigned slot is occupied
 
@@ -142,7 +145,7 @@ The stack is Next.js with TypeScript, Prisma ORM 7 and a MariaDB database (XAMPP
 - The carpark map is drawn from stored slot and node coordinates.
 - Routes use Dijkstra's algorithm on a directed graph, so one-way lanes are respected.
 - Slot assignment ranks free slots by that route distance.
-- Timed rules such as payment expiry and no-shows run as scheduled jobs.
+- Timed rules such as no-shows, overstay flags and credit expiry run as scheduled jobs.
 
 ## Scope and limitations
 
@@ -152,7 +155,7 @@ Excluded from the initial version:
 
 - Physical parking sensors and ESP32 or other microcontroller integration.
 - Automatic gate control and number plate recognition.
-- Physical payment machines, real payment processing and penalty collection.
+- Physical payment machines, real payment processing (top-ups and gate card payments are simulated) and penalty collection.
 - Hardware-based real-time occupancy detection.
 - Indoor positioning and live navigation.
 
@@ -162,4 +165,4 @@ Occupancy relies on system records and user reports, so it can differ from the p
 
 ## Expected outcome
 
-A working web application that demonstrates booking, automatic assignment, route guidance, check-in and check-out, slot reassignment, violation verification, penalty records and credit compensation.
+A working web application that demonstrates credit top-ups, booking paid from credits, automatic assignment, route guidance, check-in and check-out, slot reassignment, violation verification, penalty records and credit compensation.

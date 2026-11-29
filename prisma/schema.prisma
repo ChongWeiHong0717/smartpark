@@ -14,17 +14,19 @@ enum Role {
 }
 
 model User {
-  id           Int       @id @default(autoincrement())
+  id            Int           @id @default(autoincrement())
   /// Always stored lowercased.
-  email        String    @unique @db.VarChar(191)
-  name         String    @db.VarChar(100)
-  passwordHash String    @db.VarChar(255)
-  role         Role
-  isActive     Boolean   @default(true)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  sessions     Session[]
-  vehicles     Vehicle[]
+  email         String        @unique @db.VarChar(191)
+  name          String        @db.VarChar(100)
+  passwordHash  String        @db.VarChar(255)
+  role          Role
+  isActive      Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  sessions      Session[]
+  vehicles      Vehicle[]
+  reservations  Reservation[]
+  creditEntries CreditEntry[] @relation("owner")
 }
 
 model Session {
@@ -39,12 +41,13 @@ model Session {
 }
 
 model Vehicle {
-  id          Int      @id @default(autoincrement())
-  userId      Int
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id           Int           @id @default(autoincrement())
+  userId       Int
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// Normalized: uppercase, no spaces or hyphens.
-  plateNumber String   @db.VarChar(10)
-  createdAt   DateTime @default(now())
+  plateNumber  String        @db.VarChar(10)
+  createdAt    DateTime      @default(now())
+  reservations Reservation[]
 
   @@unique([userId, plateNumber])
 }
@@ -74,19 +77,20 @@ enum NavNodeKind {
 }
 
 model Carpark {
-  id            Int          @id @default(autoincrement())
-  name          String       @unique @db.VarChar(60)
-  gridWidth     Int          @default(20)
-  gridHeight    Int          @default(12)
+  id            Int           @id @default(autoincrement())
+  name          String        @unique @db.VarChar(60)
+  gridWidth     Int           @default(20)
+  gridHeight    Int           @default(12)
   /// Booking fee per hour, in sen.
   hourlyRateSen Int
-  layoutVersion Int          @default(0)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  layoutVersion Int           @default(0)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
   cells         LayoutCell[]
   slots         Slot[]
   navNodes      NavNode[]
   navEdges      NavEdge[]
+  reservations  Reservation[]
 }
 
 model LayoutCell {
@@ -102,19 +106,20 @@ model LayoutCell {
 }
 
 model Slot {
-  id            Int       @id @default(autoincrement())
+  id            Int           @id @default(autoincrement())
   carparkId     Int
-  carpark       Carpark   @relation(fields: [carparkId], references: [id], onDelete: Cascade)
-  label         String    @db.VarChar(10)
+  carpark       Carpark       @relation(fields: [carparkId], references: [id], onDelete: Cascade)
+  label         String        @db.VarChar(10)
   x             Int
   y             Int
   /// The side of the slot that opens onto the road.
   facing        Dir
-  isBuffer      Boolean   @default(false)
-  isUnavailable Boolean   @default(false)
+  isBuffer      Boolean       @default(false)
+  isUnavailable Boolean       @default(false)
   /// Derived on layout save: route length from the entrance, null when unreachable.
   routeDistance Int?
   navNodes      NavNode[]
+  reservations  Reservation[]
 
   @@unique([carparkId, x, y])
   @@unique([carparkId, label])
@@ -148,4 +153,106 @@ model NavEdge {
   weight    Int
 
   @@unique([fromId, toId])
+}
+
+// ---------- Phase 3: settings, credits and reservations ----------
+
+/// Admin overrides for the defaults in lib/settings.ts.
+model Setting {
+  key         String   @id @db.VarChar(40)
+  value       Int
+  updatedById Int?
+  updatedAt   DateTime @updatedAt
+}
+
+enum ReservationStatus {
+  booked
+  checked_in
+  completed
+  cancelled
+  no_show
+}
+
+enum SettledVia {
+  gate_card
+  office
+}
+
+model Reservation {
+  id                     Int                @id @default(autoincrement())
+  userId                 Int
+  user                   User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  carparkId              Int
+  carpark                Carpark            @relation(fields: [carparkId], references: [id], onDelete: Restrict)
+  /// Null once the slot is removed from the layout; slotLabel keeps the history readable.
+  slotId                 Int?
+  slot                   Slot?              @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  slotLabel              String             @db.VarChar(10)
+  vehicleId              Int?
+  vehicle                Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  /// Snapshot of the plate at booking time.
+  plateNumber            String             @db.VarChar(10)
+  startAt                DateTime
+  endAt                  DateTime
+  status                 ReservationStatus
+  /// Snapshot of the carpark's hourly rate at booking time, in sen.
+  hourlyRateSen          Int
+  feeSen                 Int
+  checkedInAt            DateTime?
+  checkedOutAt           DateTime?
+  overstayFeeSen         Int                @default(0)
+  overstayFromCreditsSen Int                @default(0)
+  /// Overstay not covered by credits; paid at the exit gate or the security office.
+  outstandingSen         Int                @default(0)
+  outstandingSettledAt   DateTime?
+  settledVia             SettledVia?
+  settledById            Int?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  events                 ReservationEvent[]
+  creditEntries          CreditEntry[]
+
+  @@index([slotId, status, startAt])
+  @@index([userId, startAt])
+  @@index([status, endAt])
+}
+
+/// Audit trail of every reservation status change and settlement.
+model ReservationEvent {
+  id            Int                @id @default(autoincrement())
+  reservationId Int
+  reservation   Reservation        @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  fromStatus    ReservationStatus?
+  toStatus      ReservationStatus
+  actorId       Int?
+  note          String             @db.VarChar(255)
+  createdAt     DateTime           @default(now())
+
+  @@index([reservationId])
+}
+
+enum CreditKind {
+  topup
+  booking_charge
+  cancellation_refund
+  overstay_charge
+}
+
+/// Append-only credit ledger. A balance is the sum of a user's entries; rows are never updated or deleted.
+model CreditEntry {
+  id            Int          @id @default(autoincrement())
+  userId        Int
+  user          User         @relation("owner", fields: [userId], references: [id], onDelete: Restrict)
+  /// Signed amount in sen: positive adds credit, negative spends it.
+  amountSen     Int
+  kind          CreditKind
+  reservationId Int?
+  reservation   Reservation? @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  /// Null means the credit never expires (top-ups and refunds).
+  expiresAt     DateTime?
+  createdById   Int?
+  note          String       @db.VarChar(255)
+  createdAt     DateTime     @default(now())
+
+  @@index([userId, createdAt])
 }

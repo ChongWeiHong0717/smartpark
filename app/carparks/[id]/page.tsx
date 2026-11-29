@@ -41,6 +41,14 @@ async function CarparkContent({ params }: { params: PageProps<"/carparks/[id]">[
           All carparks
         </Link>
       </p>
+      {user.role === "customer" && data.layout.slots.length > 0 ? (
+        <Link
+          href={`/customer/book?carpark=${data.carpark.id}`}
+          className="rounded-lg bg-blue-600 px-4 py-2.5 text-center font-medium text-white hover:bg-blue-700"
+        >
+          Book a slot here
+        </Link>
+      ) : null}
       <dl className="grid grid-cols-4 gap-2 text-center">
         {stats.map(([label, value]) => (
           <div key={label} className="rounded-lg border border-slate-200 bg-white p-2">

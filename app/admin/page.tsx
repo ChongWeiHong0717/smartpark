@@ -28,6 +28,20 @@ async function AdminHome() {
           Manage carparks
         </Link>
       </Card>
+      <Card title="Bookings and credits">
+        <p className="text-slate-600">See every reservation and every credit transaction, and set booking rules, fees and top-up limits.</p>
+        <div className="mt-3 flex flex-wrap gap-4">
+          <Link href="/admin/reservations" className="font-medium text-blue-700 hover:underline">
+            Reservations
+          </Link>
+          <Link href="/admin/transactions" className="font-medium text-blue-700 hover:underline">
+            Transactions
+          </Link>
+          <Link href="/admin/settings" className="font-medium text-blue-700 hover:underline">
+            Settings
+          </Link>
+        </div>
+      </Card>
     </AppShell>
   );
 }

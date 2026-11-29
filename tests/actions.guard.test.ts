@@ -31,6 +31,12 @@ import { addVehicleAction, removeVehicleAction } from "@/app/customer/vehicles/a
 import { createSecurityUserAction, setUserActiveAction } from "@/app/admin/users/actions";
 import { saveLayoutAction } from "@/app/admin/carparks/[id]/layout/actions";
 import { createCarparkAction, deleteCarparkAction, updateCarparkAction } from "@/app/admin/carparks/actions";
+import { topUpAction } from "@/app/customer/credits/actions";
+import { bookAction, quoteAction } from "@/app/customer/book/actions";
+import { cancelAction, checkInAction, checkOutAction, payAtGateAction } from "@/app/customer/reservations/actions";
+import { confirmLeftAction, paidAtOfficeAction } from "@/app/security/actions";
+import { updateSettingsAction } from "@/app/admin/settings/actions";
+import { DEFAULT_SETTINGS } from "@/lib/settings";
 import { createUser, resetDb } from "./support/db";
 import { createCarpark } from "./support/map";
 
@@ -198,5 +204,63 @@ describe("login, register and logout", () => {
     await expect(logoutAction()).rejects.toMatchObject({ to: "/login" });
     expect(jar.has(SESSION_COOKIE)).toBe(false);
     expect(await db.session.count()).toBe(0);
+  });
+});
+
+describe("credit, booking and settings actions", () => {
+  const resForm = () => form({ reservationId: "1" });
+  const bookForm = () => form({ carparkId: "1", vehicleId: "1", date: "2030-01-01", time: "10:00", durationMinutes: "60" });
+  const settingsForm = () =>
+    form(Object.fromEntries(Object.entries(DEFAULT_SETTINGS).map(([k, v]) => [k, k.endsWith("Sen") ? (v / 100).toFixed(2) : String(v)])));
+
+  const customerOnly = [
+    ["topUpAction", () => topUpAction(undefined, form({ amount: "20" }))],
+    ["bookAction", () => bookAction(undefined, bookForm())],
+    ["quoteAction", () => quoteAction({ carparkId: "1", vehicleId: "1", date: "2030-01-01", time: "10:00", durationMinutes: "60" })],
+    ["cancelAction", () => cancelAction(undefined, resForm())],
+    ["checkInAction", () => checkInAction(undefined, resForm())],
+    ["checkOutAction", () => checkOutAction(undefined, resForm())],
+    ["payAtGateAction", () => payAtGateAction(undefined, resForm())],
+  ] as const;
+  const staffOnly = [
+    ["confirmLeftAction", () => confirmLeftAction(undefined, resForm())],
+    ["paidAtOfficeAction", () => paidAtOfficeAction(undefined, resForm())],
+  ] as const;
+
+  it.each([...customerOnly, ...staffOnly, ["updateSettingsAction", () => updateSettingsAction(undefined, settingsForm())] as const])(
+    "%s redirects to /login without a session",
+    async (_name, call) => {
+      await expect(call()).rejects.toMatchObject({ to: "/login" });
+    },
+  );
+
+  it.each(["security", "admin"] as const)("%s cannot use customer credit and booking actions", async (role) => {
+    await signInAs(role);
+    for (const [, call] of customerOnly) await expect(call()).rejects.toThrow(AuthorizationError);
+    expect(await db.creditEntry.count()).toBe(0);
+  });
+
+  it("customers cannot use security actions or change settings", async () => {
+    await signInAs("customer");
+    for (const [, call] of staffOnly) await expect(call()).rejects.toThrow(AuthorizationError);
+    await expect(updateSettingsAction(undefined, settingsForm())).rejects.toThrow(AuthorizationError);
+  });
+
+  it("security cannot change settings", async () => {
+    await signInAs("security");
+    await expect(updateSettingsAction(undefined, settingsForm())).rejects.toThrow(AuthorizationError);
+    expect(await db.setting.count()).toBe(0);
+  });
+
+  it("customer tops up; admin saves settings typed in ringgit", async () => {
+    await signInAs("customer");
+    expect(await topUpAction(undefined, form({ amount: "20" }))).toMatchObject({ ok: true });
+    expect(await topUpAction(undefined, form({ amount: "1" }))).toMatchObject({ errors: { amount: expect.any(Array) } });
+    jar.clear();
+    await signInAs("admin");
+    const fd = settingsForm();
+    fd.set("topUpMinSen", "15.00");
+    expect(await updateSettingsAction(undefined, fd)).toMatchObject({ ok: true });
+    expect(await db.setting.findUnique({ where: { key: "topUpMinSen" } })).toMatchObject({ value: 1500 });
   });
 });

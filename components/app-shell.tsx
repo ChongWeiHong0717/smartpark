@@ -7,6 +7,9 @@ import type { Role } from "@/lib/roles";
 const NAV: Record<Role, { href: string; label: string }[]> = {
   customer: [
     { href: "/customer", label: "Home" },
+    { href: "/customer/book", label: "Book" },
+    { href: "/customer/reservations", label: "Bookings" },
+    { href: "/customer/credits", label: "Credits" },
     { href: "/customer/vehicles", label: "Vehicles" },
     { href: "/carparks", label: "Carparks" },
   ],
@@ -18,6 +21,9 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/admin", label: "Home" },
     { href: "/admin/users", label: "Users" },
     { href: "/admin/carparks", label: "Carparks" },
+    { href: "/admin/reservations", label: "Reservations" },
+    { href: "/admin/transactions", label: "Transactions" },
+    { href: "/admin/settings", label: "Settings" },
   ],
 };
 
@@ -54,7 +60,7 @@ export function AppShell({
             </form>
           </div>
         </div>
-        <nav className={`mx-auto flex w-full ${width} gap-4 px-4 pb-2 text-sm`}>
+        <nav className={`mx-auto flex w-full ${width} gap-4 overflow-x-auto px-4 pb-2 text-sm whitespace-nowrap`}>
           {NAV[user.role].map((item) => (
             <Link key={item.href} href={item.href} className="py-1 text-slate-600 hover:text-blue-700">
               {item.label}
