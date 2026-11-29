@@ -1,8 +1,9 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
 import type { SessionUser } from "@/lib/auth/session";
 import type { Role } from "@/lib/roles";
+import { SimClockBar } from "./sim-clock-bar";
 
 const NAV: Record<Role, { href: string; label: string }[]> = {
   customer: [
@@ -44,6 +45,9 @@ export function AppShell({
   const width = wide ? "max-w-7xl" : "max-w-3xl";
   return (
     <div className="flex min-h-full flex-1 flex-col bg-slate-50">
+      <Suspense fallback={null}>
+        <SimClockBar />
+      </Suspense>
       <header className="border-b border-slate-200 bg-white">
         <div className={`mx-auto flex w-full ${width} flex-wrap items-center justify-between gap-3 px-4 py-3`}>
           <Link href="/" className="text-lg font-bold text-blue-700">

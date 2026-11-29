@@ -12,8 +12,9 @@ import { formatRM } from "@/lib/money";
 import { fail, ok, type ServiceResult } from "@/lib/result";
 import { assertRole, type Actor } from "@/lib/roles";
 import type { Settings } from "@/lib/settings";
-import { formatKL, parseKLDateTime } from "@/lib/time";
+import { formatKL, formatKLTime, parseKLDateTime } from "@/lib/time";
 import { idSchema } from "@/lib/validation/auth";
+import { appNow } from "@/services/clock";
 import { addEntry, balanceOf, lockUser } from "@/services/credits";
 import { getCarparkLayout } from "@/services/layouts";
 import { getSettings } from "@/services/settings";
@@ -171,7 +172,8 @@ export type Quote = {
 };
 
 /** Price and availability preview for the booking form. Nothing is locked or written. */
-export async function quoteReservation(actor: Actor, input: unknown, now = new Date()): Promise<ServiceResult<Quote>> {
+export async function quoteReservation(actor: Actor, input: unknown, nowArg?: Date): Promise<ServiceResult<Quote>> {
+  const now = nowArg ?? (await appNow());
   assertRole(actor, "customer");
   const settings = await getSettings();
   const parsed = parseBooking(input, now, settings);
@@ -206,8 +208,9 @@ export type BookingConfirmation = { id: number; slotLabel: string; feeSen: numbe
 export async function createReservation(
   actor: Actor,
   input: unknown,
-  now = new Date(),
+  nowArg?: Date,
 ): Promise<ServiceResult<BookingConfirmation>> {
+  const now = nowArg ?? (await appNow());
   assertRole(actor, "customer");
   const settings = await getSettings();
   const parsed = parseBooking(input, now, settings);
@@ -268,7 +271,8 @@ export async function createReservation(
 }
 
 /** Cancels a booking up to the cut-off before its start and refunds the full fee as credits. */
-export async function cancelReservation(actor: Actor, reservationId: unknown, now = new Date()): Promise<ServiceResult<null>> {
+export async function cancelReservation(actor: Actor, reservationId: unknown, nowArg?: Date): Promise<ServiceResult<null>> {
+  const now = nowArg ?? (await appNow());
   assertRole(actor, "customer");
   const id = idSchema.safeParse(reservationId);
   if (!id.success) return fail(RESERVATION_NOT_FOUND);
@@ -293,7 +297,8 @@ export async function cancelReservation(actor: Actor, reservationId: unknown, no
   });
 }
 
-export async function checkIn(actor: Actor, reservationId: unknown, now = new Date()): Promise<ServiceResult<null>> {
+export async function checkIn(actor: Actor, reservationId: unknown, nowArg?: Date): Promise<ServiceResult<null>> {
+  const now = nowArg ?? (await appNow());
   assertRole(actor, "customer");
   const id = idSchema.safeParse(reservationId);
   if (!id.success) return fail(RESERVATION_NOT_FOUND);
@@ -347,7 +352,8 @@ async function complete(
   return { overstayFeeSen: fee, fromCreditsSen: fromCredits, outstandingSen: outstanding };
 }
 
-export async function checkOut(actor: Actor, reservationId: unknown, now = new Date()): Promise<ServiceResult<CheckOutResult>> {
+export async function checkOut(actor: Actor, reservationId: unknown, nowArg?: Date): Promise<ServiceResult<CheckOutResult>> {
+  const now = nowArg ?? (await appNow());
   assertRole(actor, "customer");
   const id = idSchema.safeParse(reservationId);
   if (!id.success) return fail(RESERVATION_NOT_FOUND);
@@ -359,7 +365,8 @@ export async function checkOut(actor: Actor, reservationId: unknown, now = new D
 }
 
 /** Security (or admin) confirms a checked-in car has left without checking out. */
-export async function confirmVehicleLeft(actor: Actor, reservationId: unknown, now = new Date()): Promise<ServiceResult<CheckOutResult>> {
+export async function confirmVehicleLeft(actor: Actor, reservationId: unknown, nowArg?: Date): Promise<ServiceResult<CheckOutResult>> {
+  const now = nowArg ?? (await appNow());
   assertRole(actor, "security", "admin");
   const id = idSchema.safeParse(reservationId);
   if (!id.success) return fail(RESERVATION_NOT_FOUND);
@@ -379,7 +386,8 @@ const SETTLED_NOTE: Record<SettledVia, string> = {
  * Settles an outstanding overstay charge. The customer pays by card at the exit gate (simulated);
  * security or an admin records a payment made at the office.
  */
-export async function settleOutstanding(actor: Actor, reservationId: unknown, via: SettledVia, now = new Date()): Promise<ServiceResult<null>> {
+export async function settleOutstanding(actor: Actor, reservationId: unknown, via: SettledVia, nowArg?: Date): Promise<ServiceResult<null>> {
+  const now = nowArg ?? (await appNow());
   if (via === "gate_card") assertRole(actor, "customer");
   else assertRole(actor, "security", "admin");
   const id = idSchema.safeParse(reservationId);
@@ -403,6 +411,64 @@ export async function settleOutstanding(actor: Actor, reservationId: unknown, vi
   });
 }
 
+// ---------- timed rules (run by services/jobs.ts; the actor is the system) ----------
+
+/**
+ * Marks booked reservations that were not checked in within the grace period as No-show.
+ * No refund is given. Each one is re-checked under the same locks check-in takes, so a
+ * check-in and the job can never both succeed.
+ */
+export async function markNoShows(now: Date, settings?: Settings): Promise<number> {
+  const s = settings ?? (await getSettings());
+  const cutoff = new Date(now.getTime() - s.gracePeriodMinutes * MINUTE_MS);
+  const due = await db.reservation.findMany({
+    where: { status: "booked", startAt: { lt: cutoff } },
+    select: { id: true, userId: true },
+    orderBy: { id: "asc" },
+  });
+  let count = 0;
+  for (const r of due) {
+    const result = await withLockedReservation(r.id, r.userId, async (tx, res) => {
+      if (res.status !== "booked") return fail<null>("Already handled.");
+      if (checkInWindow(res.startAt, now, s.earlyCheckInMinutes, s.gracePeriodMinutes) !== "late") return fail<null>("Not due.");
+      await transition(tx, res, "no_show", null, `No-show: not checked in within ${s.gracePeriodMinutes} minutes of the start`);
+      return ok(null);
+    });
+    if (result.ok) count += 1;
+  }
+  return count;
+}
+
+/** Flags checked-in bookings still parked after their end time. The status does not change. */
+export async function flagOverstays(now: Date): Promise<number> {
+  const due = await db.reservation.findMany({
+    where: { status: "checked_in", endAt: { lt: now }, overstayFlaggedAt: null },
+    select: { id: true, userId: true },
+    orderBy: { id: "asc" },
+  });
+  let count = 0;
+  for (const r of due) {
+    const result = await withLockedReservation(r.id, r.userId, async (tx, res) => {
+      if (res.status !== "checked_in" || res.overstayFlaggedAt || res.endAt.getTime() >= now.getTime()) {
+        return fail<null>("Not due.");
+      }
+      await tx.reservation.update({ where: { id: res.id }, data: { overstayFlaggedAt: now } });
+      await tx.reservationEvent.create({
+        data: {
+          reservationId: res.id,
+          fromStatus: res.status,
+          toStatus: res.status,
+          actorId: null,
+          note: `Overstay flagged: still parked after ${formatKLTime(res.endAt)}`,
+        },
+      });
+      return ok(null);
+    });
+    if (result.ok) count += 1;
+  }
+  return count;
+}
+
 // ---------- reads ----------
 
 export type ReservationSummary = {
@@ -418,6 +484,8 @@ export type ReservationSummary = {
   overstayFeeSen: number;
   outstandingSen: number;
   outstandingSettledAt: Date | null;
+  overstayFlaggedAt: Date | null;
+  hourlyRateSen: number;
 };
 
 const summarySelect = {
@@ -432,6 +500,8 @@ const summarySelect = {
   overstayFeeSen: true,
   outstandingSen: true,
   outstandingSettledAt: true,
+  overstayFlaggedAt: true,
+  hourlyRateSen: true,
   carpark: { select: { name: true } },
 } as const;
 
@@ -463,17 +533,21 @@ export type ReservationDetail = ReservationSummary & {
   checkedOutAt: Date | null;
   overstayFromCreditsSen: number;
   settledVia: SettledVia | null;
-  hourlyRateSen: number;
   events: { id: number; note: string; toStatus: ReservationStatus; createdAt: Date }[];
   layout: Layout | null;
   slotKey: string | null;
   route: Route | null;
   actions: ReservationActions;
+  /** The app's current time (simulated when the test clock is on). */
+  now: Date;
+  /** For a checked-in booking past its end: the overstay charge if the car left now. */
+  overstaySoFarSen: number;
   settings: Pick<Settings, "cancelCutoffMinutes" | "earlyCheckInMinutes" | "gracePeriodMinutes" | "overstayRatePercent">;
 };
 
 /** One of the customer's own reservations, with its map and route. Another customer's looks not found. */
-export async function getMyReservation(actor: Actor, reservationId: unknown, now = new Date()): Promise<ReservationDetail | null> {
+export async function getMyReservation(actor: Actor, reservationId: unknown, nowArg?: Date): Promise<ReservationDetail | null> {
+  const now = nowArg ?? (await appNow());
   assertRole(actor, "customer");
   const id = idSchema.safeParse(reservationId);
   if (!id.success) return null;
@@ -486,7 +560,6 @@ export async function getMyReservation(actor: Actor, reservationId: unknown, now
       checkedOutAt: true,
       overstayFromCreditsSen: true,
       settledVia: true,
-      hourlyRateSen: true,
       events: { orderBy: { id: "asc" }, select: { id: true, note: true, toStatus: true, createdAt: true } },
     },
   });
@@ -507,6 +580,9 @@ export async function getMyReservation(actor: Actor, reservationId: unknown, now
       checkOut: r.status === "checked_in",
       payOutstanding: r.outstandingSen > 0 && r.outstandingSettledAt === null,
     },
+    now,
+    overstaySoFarSen:
+      r.status === "checked_in" ? overstayFee(r.hourlyRateSen, settings.overstayRatePercent, r.endAt, now) : 0,
     settings: {
       cancelCutoffMinutes: settings.cancelCutoffMinutes,
       earlyCheckInMinutes: settings.earlyCheckInMinutes,
@@ -541,14 +617,23 @@ export async function listReservations(actor: Actor, status?: unknown): Promise<
 }
 
 /** Checked-in bookings past their end time: cars that are overstaying. */
-export async function listOverstays(actor: Actor, now = new Date()): Promise<StaffReservation[]> {
+export async function listOverstays(
+  actor: Actor,
+  nowArg?: Date,
+): Promise<(StaffReservation & { overstaySoFarSen: number; overMinutes: number })[]> {
   assertRole(actor, "security", "admin");
+  const now = nowArg ?? (await appNow());
+  const settings = await getSettings();
   const rows = await db.reservation.findMany({
     where: { status: "checked_in", endAt: { lt: now } },
     orderBy: { endAt: "asc" },
     select: staffSelect,
   });
-  return rows.map(toStaff);
+  return rows.map((r) => ({
+    ...toStaff(r),
+    overstaySoFarSen: overstayFee(r.hourlyRateSen, settings.overstayRatePercent, r.endAt, now),
+    overMinutes: Math.floor((now.getTime() - r.endAt.getTime()) / MINUTE_MS),
+  }));
 }
 
 /** Completed bookings with an overstay charge that credits did not cover and nobody has paid yet. */

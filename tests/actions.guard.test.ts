@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // In-memory cookie jar standing in for next/headers.
 const jar = new Map<string, string>();
@@ -36,6 +36,8 @@ import { bookAction, quoteAction } from "@/app/customer/book/actions";
 import { cancelAction, checkInAction, checkOutAction, payAtGateAction } from "@/app/customer/reservations/actions";
 import { confirmLeftAction, paidAtOfficeAction } from "@/app/security/actions";
 import { updateSettingsAction } from "@/app/admin/settings/actions";
+import { runTimedRulesAction } from "@/app/admin/actions";
+import { clockAction } from "@/app/clock-actions";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import { createUser, resetDb } from "./support/db";
 import { createCarpark } from "./support/map";
@@ -262,5 +264,42 @@ describe("credit, booking and settings actions", () => {
     fd.set("topUpMinSen", "15.00");
     expect(await updateSettingsAction(undefined, fd)).toMatchObject({ ok: true });
     expect(await db.setting.findUnique({ where: { key: "topUpMinSen" } })).toMatchObject({ value: 1500 });
+  });
+});
+
+describe("timed rules and simulated clock actions", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("redirect to /login without a session", async () => {
+    vi.stubEnv("SIMULATED_CLOCK", "on");
+    await expect(runTimedRulesAction(undefined, form({}))).rejects.toMatchObject({ to: "/login" });
+    await expect(clockAction(undefined, form({ intent: "shift", minutes: "15" }))).rejects.toMatchObject({ to: "/login" });
+    expect(await db.simulatedClock.count()).toBe(0);
+  });
+
+  it.each(["customer", "security"] as const)("%s cannot run the timed rules", async (role) => {
+    await signInAs(role);
+    await expect(runTimedRulesAction(undefined, form({}))).rejects.toThrow(AuthorizationError);
+  });
+
+  it("admin runs the timed rules", async () => {
+    await signInAs("admin");
+    expect(await runTimedRulesAction(undefined, form({}))).toMatchObject({ ok: true, message: expect.stringContaining("0 no-shows") });
+  });
+
+  it.each(["customer", "security", "admin"] as const)("%s can move the clock while it is on", async (role) => {
+    vi.stubEnv("SIMULATED_CLOCK", "on");
+    await signInAs(role);
+    expect(await clockAction(undefined, form({ intent: "shift", minutes: "60" }))).toMatchObject({ ok: true });
+    expect((await db.simulatedClock.findUniqueOrThrow({ where: { id: 1 } })).offsetSeconds).toBe(3600);
+    expect(await clockAction(undefined, form({ intent: "reset" }))).toMatchObject({ ok: true });
+    expect(await clockAction(undefined, form({ intent: "bogus" }))).toMatchObject({ message: "Unknown clock action." });
+  });
+
+  it("nobody can move the clock while it is off", async () => {
+    vi.stubEnv("SIMULATED_CLOCK", "");
+    await signInAs("admin");
+    expect(await clockAction(undefined, form({ intent: "shift", minutes: "60" }))).toMatchObject({ message: "The simulated clock is turned off." });
+    expect(await db.simulatedClock.count()).toBe(0);
   });
 });

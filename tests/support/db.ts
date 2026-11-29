@@ -9,6 +9,7 @@ export async function resetDb(): Promise<void> {
     db.reservationEvent.deleteMany(),
     db.reservation.deleteMany(),
     db.setting.deleteMany(),
+    db.simulatedClock.deleteMany(),
     db.navEdge.deleteMany(),
     db.navNode.deleteMany(),
     db.slot.deleteMany(),

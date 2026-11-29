@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "jobs": "tsx --conditions=react-server scripts/jobs.ts",
     "lint": "eslint",
     "db:migrate": "prisma migrate dev && prisma generate",
     "db:seed": "prisma db seed",

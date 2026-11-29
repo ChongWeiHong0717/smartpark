@@ -200,6 +200,8 @@ model Reservation {
   feeSen                 Int
   checkedInAt            DateTime?
   checkedOutAt           DateTime?
+  /// Set by the timed rules when a checked-in car is still parked after its end time.
+  overstayFlaggedAt      DateTime?
   overstayFeeSen         Int                @default(0)
   overstayFromCreditsSen Int                @default(0)
   /// Overstay not covered by credits; paid at the exit gate or the security office.
@@ -255,4 +257,13 @@ model CreditEntry {
   createdAt     DateTime     @default(now())
 
   @@index([userId, createdAt])
+}
+
+/// Testing aid: one row holding how far the app clock is shifted from real time.
+/// Used only when SIMULATED_CLOCK=on and never in production (see services/clock.ts).
+model SimulatedClock {
+  id            Int      @id @default(1)
+  offsetSeconds Int      @default(0)
+  updatedById   Int?
+  updatedAt     DateTime @updatedAt
 }

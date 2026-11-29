@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { ActionButton } from "@/components/action-button";
 import { AppShell } from "@/components/app-shell";
 import { Card, PageSkeleton } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
+import { runTimedRulesAction } from "./actions";
 
 export default function AdminHomePage() {
   return (
@@ -41,6 +43,13 @@ async function AdminHome() {
             Settings
           </Link>
         </div>
+      </Card>
+      <Card title="Timed rules">
+        <p className="mb-3 text-slate-600">
+          Marks no-shows after the grace period and flags cars still parked after their end time. <code>npm run jobs</code> runs
+          this every minute; the button runs it once now.
+        </p>
+        <ActionButton action={runTimedRulesAction} fields={{}} label="Run timed rules now" pendingLabel="Running…" tone="secondary" />
       </Card>
     </AppShell>
   );

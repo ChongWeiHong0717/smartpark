@@ -8,6 +8,7 @@ import { formatRM } from "@/lib/money";
 import { klDateString } from "@/lib/time";
 import { listCarparks } from "@/services/carparks";
 import { hasOutstanding } from "@/services/reservations";
+import { appNow } from "@/services/clock";
 import { getSettings } from "@/services/settings";
 import { listVehicles } from "@/services/vehicles";
 import { BookingForm } from "./booking-form";
@@ -34,7 +35,7 @@ async function Book({ searchParams }: { searchParams: PageProps<"/customer/book"
   const bookable = carparks.filter((c) => c.assignableCount > 0);
   const requested = Number(params.carpark);
   const defaultCarparkId = bookable.find((c) => c.id === requested)?.id ?? bookable[0]?.id ?? 0;
-  const now = new Date();
+  const now = await appNow();
 
   let body;
   if (owing) {

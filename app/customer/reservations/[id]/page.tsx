@@ -56,6 +56,19 @@ async function Reservation({
       </p>
       {query.booked ? <Alert tone="success">Booked! {formatRM(r.feeSen)} was paid from your credits.</Alert> : null}
 
+      {r.status === "checked_in" && r.now.getTime() > r.endAt.getTime() ? (
+        <Alert>
+          You are past your end time ({formatKLTime(r.endAt)}). Overstay so far: {formatRM(r.overstaySoFarSen)}, charged from your
+          credits when you check out.
+        </Alert>
+      ) : null}
+      {r.status === "no_show" ? (
+        <Alert>
+          Marked as a no-show: you did not check in within {r.settings.gracePeriodMinutes} minutes of the start. The slot was
+          released and the fee is not refunded.
+        </Alert>
+      ) : null}
+
       <Card>
         <div className="mb-3 flex items-center justify-between">
           <p className="text-lg font-semibold text-slate-900">{r.carparkName}</p>

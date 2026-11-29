@@ -145,7 +145,8 @@ The stack is Next.js with TypeScript, Prisma ORM 7 and a MariaDB database (XAMPP
 - The carpark map is drawn from stored slot and node coordinates.
 - Routes use Dijkstra's algorithm on a directed graph, so one-way lanes are respected.
 - Slot assignment ranks free slots by that route distance.
-- Timed rules such as no-shows, overstay flags and credit expiry run as scheduled jobs.
+- Timed rules such as no-shows, overstay flags and credit expiry run as scheduled jobs. Credit expiry arrives with compensation credits, the only credits that expire.
+- For testing and demonstration, a simulated clock (development only) can shift the app's time.
 
 ## Scope and limitations
 

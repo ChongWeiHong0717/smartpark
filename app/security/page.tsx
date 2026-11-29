@@ -4,7 +4,7 @@ import { AppShell } from "@/components/app-shell";
 import { Card, PageSkeleton } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
 import { formatRM } from "@/lib/money";
-import { formatKL, formatKLTime } from "@/lib/time";
+import { formatDuration, formatKL, formatKLTime } from "@/lib/time";
 import { listOverstays, listUnsettled } from "@/services/reservations";
 import { confirmLeftAction, paidAtOfficeAction } from "./actions";
 
@@ -35,6 +35,10 @@ async function SecurityHome() {
                   </p>
                   <p className="text-sm text-slate-600">
                     Booked until {formatKLTime(r.endAt)} · {r.customer.name}
+                  </p>
+                  <p className="text-sm text-amber-800">
+                    {formatDuration(r.overMinutes)} over · overstay so far {formatRM(r.overstaySoFarSen)}
+                    {r.overstayFlaggedAt ? ` · flagged at ${formatKLTime(r.overstayFlaggedAt)}` : ""}
                   </p>
                 </div>
                 <ActionButton

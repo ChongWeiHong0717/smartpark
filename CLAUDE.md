@@ -18,7 +18,7 @@ Web-based parking reservation and navigation system. The full requirements are i
 Add these to `package.json` as the pieces are set up, and keep this list accurate.
 
 - `npm run dev` starts the app
-- `npm run jobs` runs the timed rules locally (not added yet; comes with the timed-rules phase)
+- `npm run jobs` runs the timed rules (no-shows after the grace period, overstay flags) every minute; `npm run jobs -- --once` runs one pass. Admins can also run them from the admin home
 - `npm run db:migrate` creates and applies a migration on `smartpark` and regenerates the Prisma client. Restart `npm run dev` afterwards: the dev server caches the old client
 - `npm run db:seed` loads sample data (demo accounts, two carpark layouts and RM 50 of credit for the demo customer); safe to rerun, it leaves edited layouts and existing credit history alone
 - `npm test` runs tests against `smartpark_test` (migrations are applied automatically)
@@ -37,6 +37,8 @@ Add these to `package.json` as the pieces are set up, and keep this list accurat
 - The credit ledger is append-only. Calculate balances from its entries.
 - Store money as integers in sen.
 - Store times in UTC and show them in Asia/Kuala_Lumpur.
+- Business time (booking windows, check-in/out, overstay, timed rules) comes from `appNow()` in `services/clock.ts`, never `new Date()`. Services take an optional `now` for tests. Sessions and audit `createdAt` stay on real time.
+- `SIMULATED_CLOCK=on` in `.env` turns on a testing bar on every signed-in page that shifts `appNow()`; it is always off in production builds.
 - Payment is simulated (credit top-ups and card payments at the exit gate). Do not add a real payment gateway.
 - Database transactions that take row locks use READ COMMITTED, so reads after the lock see rows committed by the previous lock holder.
 - Violation photos are stored outside `public/` and served only to the reporter, security and admins.
