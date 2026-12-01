@@ -76,11 +76,11 @@ export function DeleteCarparkButton({ carparkId, name }: { carparkId: number; na
       <button
         type="submit"
         disabled={pending}
-        className="rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 disabled:opacity-60"
+        className="rounded-lg border border-danger/30 px-3 py-1.5 text-sm text-danger hover:bg-danger-soft disabled:opacity-60"
       >
         {pending ? "Deleting…" : "Delete"}
       </button>
-      {state?.message && !state.ok ? <span className="text-xs text-red-600">{state.message}</span> : null}
+      {state?.message && !state.ok ? <span className="text-xs text-danger">{state.message}</span> : null}
     </form>
   );
 }

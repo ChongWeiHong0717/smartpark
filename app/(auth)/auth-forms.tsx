@@ -18,7 +18,7 @@ export function LoginForm() {
         required
         errors={state?.errors?.password}
       />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} className="mt-2 w-full">
         {pending ? "Logging in…" : "Log in"}
       </Button>
     </form>
@@ -50,7 +50,7 @@ export function RegisterForm() {
         required
         errors={state?.errors?.confirmPassword}
       />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} className="mt-2 w-full">
         {pending ? "Creating account…" : "Create account"}
       </Button>
     </form>

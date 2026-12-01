@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { ListChecks, Search } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { StatusBadge } from "@/components/booking";
-import { Card, PageSkeleton } from "@/components/ui";
+import { buttonClass, Card, EmptyState, PageSkeleton, Table, THead, TBody, Th, Td, inputClass, selectClass, Plate } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
 import { RESERVATION_STATUSES, STATUS_LABEL } from "@/lib/booking/status";
 import { formatRM } from "@/lib/money";
@@ -27,15 +28,13 @@ async function AdminReservations({ searchParams }: { searchParams: PageProps<"/a
   const filters = parseReservationSearch(search);
   const rows = await listReservations(user, search);
   const searching = Boolean(filters.status || filters.plate || filters.date);
-  const inputClass =
-    "rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20";
 
   return (
-    <AppShell user={user} title="Reservations" wide>
+    <AppShell user={user} title="Reservations" subtitle="Search every booking by plate, date or status." wide>
       <Card>
-        <form method="get" action="/admin/reservations" role="search" className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="plate" className="text-sm font-medium text-slate-700">
+        <form method="get" action="/admin/reservations" role="search" className="grid gap-3 sm:grid-cols-[1.5fr_1fr_1fr_auto] sm:items-end">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="plate" className="text-sm font-medium text-fg">
               Plate
             </label>
             <input
@@ -47,17 +46,17 @@ async function AdminReservations({ searchParams }: { searchParams: PageProps<"/a
               className={inputClass}
             />
           </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="date" className="text-sm font-medium text-slate-700">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="date" className="text-sm font-medium text-fg">
               Start date
             </label>
             <input id="date" name="date" type="date" defaultValue={filters.date} className={inputClass} />
           </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="status" className="text-sm font-medium text-slate-700">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="status" className="text-sm font-medium text-fg">
               Status
             </label>
-            <select id="status" name="status" defaultValue={filters.status} className={inputClass}>
+            <select id="status" name="status" defaultValue={filters.status} className={selectClass}>
               <option value="">All</option>
               {RESERVATION_STATUSES.map((s) => (
                 <option key={s} value={s}>
@@ -66,20 +65,22 @@ async function AdminReservations({ searchParams }: { searchParams: PageProps<"/a
               ))}
             </select>
           </div>
-          <button type="submit" className="rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white hover:bg-blue-700">
-            Search
-          </button>
-          {searching ? (
-            <Link href="/admin/reservations" className="py-2.5 text-sm font-medium text-blue-700 hover:underline">
-              Clear
-            </Link>
-          ) : null}
+          <div className="flex gap-2">
+            <button type="submit" className={buttonClass()}>
+              <Search className="size-4" aria-hidden /> Search
+            </button>
+            {searching ? (
+              <Link href="/admin/reservations" className={buttonClass("ghost")}>
+                Clear
+              </Link>
+            ) : null}
+          </div>
         </form>
-        {filters.dateError ? <p className="mt-2 text-sm text-red-600">That date is not valid, so it was ignored.</p> : null}
+        {filters.dateError ? <p className="mt-2 text-sm text-danger">That date is not valid, so it was ignored.</p> : null}
       </Card>
       <Card>
         {searching ? (
-          <p className="mb-3 text-sm text-slate-600">
+          <p className="mb-3 text-sm text-muted">
             {rows.length === 200 ? "Showing the newest 200 matches" : `${rows.length} match${rows.length === 1 ? "" : "es"}`}
             {filters.plate ? ` for plates containing ${filters.plate}` : ""}
             {filters.date ? ` starting on ${filters.date}` : ""}
@@ -87,52 +88,50 @@ async function AdminReservations({ searchParams }: { searchParams: PageProps<"/a
           </p>
         ) : null}
         {rows.length === 0 ? (
-          <p className="text-slate-600">{searching ? "No reservations match." : "No reservations."}</p>
+          <EmptyState icon={ListChecks} title={searching ? "No reservations match" : "No reservations yet"} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs uppercase text-slate-500">
+          <Table>
+              <THead>
                 <tr>
-                  <th className="py-2 pr-3">#</th>
-                  <th className="py-2 pr-3">When</th>
-                  <th className="py-2 pr-3">Carpark / slot</th>
-                  <th className="py-2 pr-3">Customer</th>
-                  <th className="py-2 pr-3">Plate</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 pr-3 text-right">Fee</th>
-                  <th className="py-2 pr-3 text-right">Overstay</th>
-                  <th className="py-2 text-right">Unpaid</th>
+                  <Th>#</Th>
+                  <Th>When</Th>
+                  <Th>Carpark / slot</Th>
+                  <Th>Customer</Th>
+                  <Th>Plate</Th>
+                  <Th>Status</Th>
+                  <Th className="text-right">Fee</Th>
+                  <Th className="text-right">Overstay</Th>
+                  <Th className="text-right">Unpaid</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+              </THead>
+              <TBody>
                 {rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="py-2 pr-3 text-slate-500">{r.id}</td>
-                    <td className="py-2 pr-3 whitespace-nowrap">
+                    <Td className="text-subtle">{r.id}</Td>
+                    <Td className="whitespace-nowrap">
                       {formatKL(r.startAt)} – {formatKLTime(r.endAt)}
-                    </td>
-                    <td className="py-2 pr-3">
+                    </Td>
+                    <Td>
                       {r.carparkName} · {r.slotLabel}
-                    </td>
-                    <td className="py-2 pr-3">{r.customer.name}</td>
-                    <td className="py-2 pr-3 font-mono">{r.plateNumber}</td>
-                    <td className="py-2 pr-3">
+                    </Td>
+                    <Td>{r.customer.name}</Td>
+                    <Td><Plate>{r.plateNumber}</Plate></Td>
+                    <Td>
                       <StatusBadge status={r.status} />
-                    </td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{formatRM(r.feeSen)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{r.overstayFeeSen ? formatRM(r.overstayFeeSen) : "–"}</td>
-                    <td className="py-2 text-right tabular-nums">
+                    </Td>
+                    <Td className="text-right tabular-nums">{formatRM(r.feeSen)}</Td>
+                    <Td className="text-right tabular-nums">{r.overstayFeeSen ? formatRM(r.overstayFeeSen) : "–"}</Td>
+                    <Td className="text-right tabular-nums">
                       {r.outstandingSen && !r.outstandingSettledAt ? (
-                        <span className="text-red-700">{formatRM(r.outstandingSen)}</span>
+                        <span className="text-danger">{formatRM(r.outstandingSen)}</span>
                       ) : (
                         "–"
                       )}
-                    </td>
+                    </Td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </TBody>
+            </Table>
         )}
       </Card>
     </AppShell>

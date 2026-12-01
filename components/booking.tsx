@@ -4,20 +4,22 @@ import type { ReactNode } from "react";
 import type { CreditKind, ReservationStatus } from "@/generated/prisma/enums";
 import { STATUS_LABEL } from "@/lib/booking/status";
 import { formatRM } from "@/lib/money";
+import { Wallet, type LucideIcon } from "lucide-react";
+import { Badge, buttonClass, type BadgeTone, type ButtonSize, type ButtonVariant } from "./ui";
 
-const STATUS_STYLE: Record<ReservationStatus, string> = {
-  booked: "bg-blue-100 text-blue-800",
-  checked_in: "bg-green-100 text-green-800",
-  completed: "bg-slate-100 text-slate-700",
-  cancelled: "bg-slate-100 text-slate-500",
-  no_show: "bg-amber-100 text-amber-800",
+const STATUS_TONE: Record<ReservationStatus, BadgeTone> = {
+  booked: "accent",
+  checked_in: "success",
+  completed: "neutral",
+  cancelled: "neutral",
+  no_show: "warning",
 };
 
 export function StatusBadge({ status }: { status: ReservationStatus }) {
   return (
-    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}>
+    <Badge tone={STATUS_TONE[status]} dot>
       {STATUS_LABEL[status]}
-    </span>
+    </Badge>
   );
 }
 
@@ -30,10 +32,10 @@ export const CREDIT_KIND_LABEL: Record<CreditKind, string> = {
   compensation_expiry: "Compensation expired",
 };
 
-/** Signed amount: green for credit added, slate for credit spent. */
+/** Signed amount: green for credit added, neutral for credit spent. */
 export function Amount({ sen }: { sen: number }) {
   return (
-    <span className={`font-mono tabular-nums ${sen > 0 ? "text-green-700" : "text-slate-800"}`}>
+    <span className={`font-mono font-medium tabular-nums ${sen > 0 ? "text-success" : "text-fg"}`}>
       {sen > 0 ? "+" : "−"}
       {formatRM(Math.abs(sen))}
     </span>
@@ -42,20 +44,34 @@ export function Amount({ sen }: { sen: number }) {
 
 export function BalanceTile({ balanceSen }: { balanceSen: number }) {
   return (
-    <div className="rounded-xl bg-blue-600 p-4 text-white">
-      <p className="text-sm text-blue-100">Credit balance</p>
-      <p className="text-3xl font-semibold tabular-nums">{formatRM(balanceSen)}</p>
+    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-500 to-violet-500 p-5 text-white shadow-pop">
+      <div className="pointer-events-none absolute -top-10 -right-10 size-40 rounded-full bg-surface/10" aria-hidden />
+      <div className="pointer-events-none absolute -bottom-16 right-16 size-32 rounded-full bg-surface/10" aria-hidden />
+      <div className="relative flex items-center gap-2 text-sm text-indigo-100">
+        <Wallet className="size-4" aria-hidden />
+        Credit balance
+      </div>
+      <p className="relative mt-2 text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">{formatRM(balanceSen)}</p>
     </div>
   );
 }
 
-export function LinkButton({ href, children, tone = "primary" }: { href: string; children: ReactNode; tone?: "primary" | "secondary" }) {
-  const style =
-    tone === "primary"
-      ? "bg-blue-600 text-white hover:bg-blue-700"
-      : "border border-slate-300 bg-white text-slate-800 hover:bg-slate-100";
+export function LinkButton({
+  href,
+  children,
+  tone = "primary",
+  size = "md",
+  icon: Icon,
+}: {
+  href: string;
+  children: ReactNode;
+  tone?: ButtonVariant;
+  size?: ButtonSize;
+  icon?: LucideIcon;
+}) {
   return (
-    <Link href={href} className={`inline-block rounded-lg px-4 py-2.5 text-center font-medium ${style}`}>
+    <Link href={href} className={buttonClass(tone, size)}>
+      {Icon ? <Icon className="size-4" aria-hidden /> : null}
       {children}
     </Link>
   );

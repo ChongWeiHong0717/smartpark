@@ -1,8 +1,9 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import type { Metadata } from "next";
+import { Building2, CirclePlus, PencilRuler } from "lucide-react";
+import { LinkButton } from "@/components/booking";
 import { AppShell } from "@/components/app-shell";
-import { Card, PageSkeleton } from "@/components/ui";
+import { Card, PageSkeleton, EmptyState } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
 import { formatRM } from "@/lib/money";
 import { listCarparks } from "@/services/carparks";
@@ -23,35 +24,32 @@ async function AdminCarparks() {
   const carparks = await listCarparks(admin);
 
   return (
-    <AppShell user={admin} title="Carparks">
-      <Card title="Add a carpark">
+    <AppShell user={admin} title="Carparks" subtitle="Add carparks and design their layouts.">
+      <Card title="Add a carpark" icon={CirclePlus}>
         <CreateCarparkForm />
       </Card>
-      <Card title="Your carparks">
+      <Card title="Your carparks" icon={Building2}>
         {carparks.length === 0 ? (
-          <p className="text-slate-600">No carparks yet. Add one above, then design its layout.</p>
+          <EmptyState title="No carparks yet">Add one above, then design its layout.</EmptyState>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-line">
             {carparks.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <p className="font-semibold text-slate-900">{c.name}</p>
-                  <p className="text-sm text-slate-600">
+                  <p className="font-semibold text-fg">{c.name}</p>
+                  <p className="text-sm text-muted">
                     {formatRM(c.hourlyRateSen)} per hour · {c.slotCount} slots ({c.assignableCount} bookable
                     {c.bufferCount ? `, ${c.bufferCount} buffer` : ""}
                     {c.unavailableCount ? `, ${c.unavailableCount} unavailable` : ""})
                   </p>
                   {c.slotCount > 0 && c.unreachableCount > 0 ? (
-                    <p className="text-sm text-amber-700">{c.unreachableCount} slots cannot be reached from the entry gate.</p>
+                    <p className="text-sm text-warning">{c.unreachableCount} slots cannot be reached from the entry gate.</p>
                   ) : null}
                 </div>
                 <div className="flex items-start gap-2">
-                  <Link
-                    href={`/admin/carparks/${c.id}/layout`}
-                    className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-                  >
+                  <LinkButton href={`/admin/carparks/${c.id}/layout`} size="sm" icon={PencilRuler}>
                     Edit layout
-                  </Link>
+                  </LinkButton>
                   <DeleteCarparkButton carparkId={c.id} name={c.name} />
                 </div>
               </li>

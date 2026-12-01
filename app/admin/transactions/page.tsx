@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { Receipt } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Amount, CREDIT_KIND_LABEL } from "@/components/booking";
-import { Card, PageSkeleton } from "@/components/ui";
+import { Card, EmptyState, PageSkeleton, Table, THead, TBody, Th, Td } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
 import { formatKL } from "@/lib/time";
 import { listLedger } from "@/services/credits";
@@ -21,39 +22,37 @@ async function Transactions() {
   const user = await requirePageRole("admin");
   const rows = await listLedger(user);
   return (
-    <AppShell user={user} title="Credit transactions" wide>
+    <AppShell user={user} title="Credit transactions" subtitle="Every entry in the credit ledger, newest first." wide>
       <Card>
         {rows.length === 0 ? (
-          <p className="text-slate-600">No transactions yet.</p>
+          <EmptyState icon={Receipt} title="No transactions yet" />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs uppercase text-slate-500">
+          <Table>
+              <THead>
                 <tr>
-                  <th className="py-2 pr-3">Time</th>
-                  <th className="py-2 pr-3">Customer</th>
-                  <th className="py-2 pr-3">Type</th>
-                  <th className="py-2 pr-3">Details</th>
-                  <th className="py-2 text-right">Amount</th>
+                  <Th>Time</Th>
+                  <Th>Customer</Th>
+                  <Th>Type</Th>
+                  <Th>Details</Th>
+                  <Th className="text-right">Amount</Th>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
+              </THead>
+              <TBody>
                 {rows.map((e) => (
                   <tr key={e.id}>
-                    <td className="py-2 pr-3 whitespace-nowrap">{formatKL(e.createdAt)}</td>
-                    <td className="py-2 pr-3">
-                      {e.user.name} <span className="text-slate-500">{e.user.email}</span>
-                    </td>
-                    <td className="py-2 pr-3">{CREDIT_KIND_LABEL[e.kind]}</td>
-                    <td className="py-2 pr-3 text-slate-600">{e.note}</td>
-                    <td className="py-2 text-right">
+                    <Td className="whitespace-nowrap">{formatKL(e.createdAt)}</Td>
+                    <Td>
+                      {e.user.name} <span className="text-subtle">{e.user.email}</span>
+                    </Td>
+                    <Td>{CREDIT_KIND_LABEL[e.kind]}</Td>
+                    <Td className="text-muted">{e.note}</Td>
+                    <Td className="text-right">
                       <Amount sen={e.amountSen} />
-                    </td>
+                    </Td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </TBody>
+            </Table>
         )}
       </Card>
     </AppShell>

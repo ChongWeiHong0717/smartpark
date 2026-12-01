@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
-import { Card, PageSkeleton } from "@/components/ui";
+import { Car, CirclePlus } from "lucide-react";
+import { Card, EmptyState, PageSkeleton } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
 import { formatKL } from "@/lib/time";
 import { listVehicles } from "@/services/vehicles";
@@ -22,20 +23,20 @@ async function Vehicles() {
   const vehicles = await listVehicles(user);
 
   return (
-    <AppShell user={user} title="Your vehicles">
-      <Card title="Add a vehicle">
+    <AppShell user={user} title="Your vehicles" subtitle="Bookings are made for one of these plates.">
+      <Card title="Add a vehicle" icon={CirclePlus}>
         <AddVehicleForm />
       </Card>
-      <Card title="Registered plates">
+      <Card title="Registered plates" icon={Car}>
         {vehicles.length === 0 ? (
-          <p className="text-slate-600">No vehicles yet.</p>
+          <EmptyState icon={Car} title="No vehicles yet">Add your plate number above to start booking.</EmptyState>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-line">
             {vehicles.map((v) => (
               <li key={v.id} className="flex items-center justify-between gap-3 py-3">
                 <div>
-                  <p className="font-mono text-lg font-semibold tracking-wider text-slate-900">{v.plateNumber}</p>
-                  <p className="text-xs text-slate-500">Added {formatKL(v.createdAt)}</p>
+                  <p className="inline-block rounded-lg border-2 border-fg/80 bg-surface px-2.5 py-0.5 font-mono text-base font-bold tracking-widest text-fg">{v.plateNumber}</p>
+                  <p className="mt-1 text-xs text-subtle">Added {formatKL(v.createdAt)}</p>
                 </div>
                 <RemoveVehicleButton vehicleId={v.id} plateNumber={v.plateNumber} />
               </li>

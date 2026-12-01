@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { Metadata } from "next";
+import { TextLink } from "@/components/ui";
 import { LoginForm } from "../auth-forms";
 
 export const metadata: Metadata = { title: "Log in · SmartPark" };
@@ -7,13 +7,11 @@ export const metadata: Metadata = { title: "Log in · SmartPark" };
 export default function LoginPage() {
   return (
     <>
-      <h1 className="mb-4 text-xl font-semibold text-slate-900">Log in</h1>
+      <h1 className="text-2xl font-semibold tracking-tight text-fg">Welcome back</h1>
+      <p className="mt-1 mb-8 text-sm text-muted">Log in to manage your bookings and credits.</p>
       <LoginForm />
-      <p className="mt-4 text-center text-sm text-slate-600">
-        New customer?{" "}
-        <Link href="/register" className="font-medium text-blue-700 hover:underline">
-          Create an account
-        </Link>
+      <p className="mt-6 text-center text-sm text-muted">
+        New customer? <TextLink href="/register">Create an account</TextLink>
       </p>
     </>
   );

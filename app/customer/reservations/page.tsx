@@ -3,7 +3,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
 import { LinkButton, StatusBadge } from "@/components/booking";
-import { Card, PageSkeleton } from "@/components/ui";
+import { CalendarPlus, History, Ticket } from "lucide-react";
+import { Card, EmptyState, PageSkeleton } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
 import { formatRM } from "@/lib/money";
 import { formatKL, formatKLTime } from "@/lib/time";
@@ -23,19 +24,19 @@ function Row({ r }: { r: ReservationSummary }) {
   const owing = r.outstandingSen > 0 && !r.outstandingSettledAt;
   return (
     <li>
-      <Link href={`/customer/reservations/${r.id}`} className="flex items-center justify-between gap-3 py-3 hover:bg-slate-50">
+      <Link href={`/customer/reservations/${r.id}`} className="-mx-3 flex items-center justify-between gap-3 rounded-xl px-3 py-3 transition hover:bg-surface-2">
         <div>
-          <p className="font-medium text-slate-900">
+          <p className="font-medium text-fg">
             {r.carparkName} · Slot {r.slotLabel}
           </p>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-muted">
             {formatKL(r.startAt)} – {formatKLTime(r.endAt)} · {r.plateNumber}
           </p>
-          {owing ? <p className="text-sm font-medium text-red-700">{formatRM(r.outstandingSen)} to pay</p> : null}
+          {owing ? <p className="text-sm font-medium text-danger">{formatRM(r.outstandingSen)} to pay</p> : null}
         </div>
         <div className="flex flex-col items-end gap-1">
           <StatusBadge status={r.status} />
-          <span className="text-sm tabular-nums text-slate-700">{formatRM(r.feeSen + r.overstayFeeSen)}</span>
+          <span className="text-sm font-medium tabular-nums text-fg">{formatRM(r.feeSen + r.overstayFeeSen)}</span>
         </div>
       </Link>
     </li>
@@ -49,13 +50,23 @@ async function Reservations() {
   const past = all.filter((r) => !current.includes(r));
 
   return (
-    <AppShell user={user} title="My bookings">
-      <LinkButton href="/customer/book">Book a slot</LinkButton>
-      <Card title="Current">
+    <AppShell
+      user={user}
+      title="My bookings"
+      subtitle="Your upcoming and past reservations."
+      actions={
+        <LinkButton href="/customer/book" icon={CalendarPlus}>
+          Book a slot
+        </LinkButton>
+      }
+    >
+      <Card title="Current" icon={Ticket}>
         {current.length === 0 ? (
-          <p className="text-slate-600">No upcoming bookings.</p>
+          <EmptyState icon={Ticket} title="No upcoming bookings" action={<LinkButton href="/customer/book" size="sm">Book a slot</LinkButton>}>
+            Reserve a slot and it will show up here.
+          </EmptyState>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-line">
             {current.map((r) => (
               <Row key={r.id} r={r} />
             ))}
@@ -63,8 +74,8 @@ async function Reservations() {
         )}
       </Card>
       {past.length > 0 ? (
-        <Card title="Past">
-          <ul className="divide-y divide-slate-100">
+        <Card title="Past" icon={History}>
+          <ul className="divide-y divide-line">
             {past.map((r) => (
               <Row key={r.id} r={r} />
             ))}

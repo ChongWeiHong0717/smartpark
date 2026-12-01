@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ActionButton } from "@/components/action-button";
+import { Ban, CircleCheck } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { Card, PageSkeleton } from "@/components/ui";
+import { Card, PageSkeleton, EmptyState, Plate, Badge } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
 import { formatRM } from "@/lib/money";
 import { formatKL } from "@/lib/time";
@@ -24,28 +25,33 @@ async function Blocked() {
   const user = await requirePageRole("admin");
   const customers = await listBlockedCustomers(user);
   return (
-    <AppShell user={user} title="Blocked customers">
-      <p className="-mt-2 text-sm text-slate-600">
-        Customers with an unpaid fine cannot check out or book; an unpaid overstay charge blocks new bookings. Record a payment
-        made at the security office to unblock them.
-      </p>
+    <AppShell
+      user={user}
+      title="Blocked customers"
+      subtitle="An unpaid fine blocks check-out and booking; an unpaid overstay charge blocks new bookings. Record office payments to unblock."
+    >
       {customers.length === 0 ? (
         <Card>
-          <p className="text-slate-600">Nobody is blocked.</p>
+          <EmptyState icon={CircleCheck} title="Nobody is blocked" />
         </Card>
       ) : (
         customers.map((c) => (
-          <Card key={c.id} title={`${c.name} · owes ${formatRM(c.totalOwedSen)}`}>
-            <p className="-mt-3 mb-3 text-sm text-slate-600">{c.email}</p>
-            <ul className="divide-y divide-slate-100">
+          <Card
+            key={c.id}
+            title={c.name}
+            description={c.email}
+            icon={Ban}
+            action={<Badge tone="danger">owes {formatRM(c.totalOwedSen)}</Badge>}
+          >
+            <ul className="divide-y divide-line">
               {c.unpaidPenalties.map((p) => (
                 <li key={`p${p.id}`} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="font-medium text-slate-900">
+                    <p className="font-medium text-fg">
                       {PENALTY_REASON_LABEL[p.reason]} fine · {formatRM(p.amountSen)}
                     </p>
-                    <p className="text-sm text-slate-600">
-                      <span className="font-mono">{p.plateNumber}</span> · {formatKL(p.issuedAt)}
+                    <p className="text-sm text-muted">
+                      <Plate>{p.plateNumber}</Plate> · {formatKL(p.issuedAt)}
                     </p>
                   </div>
                   <ActionButton
@@ -60,9 +66,9 @@ async function Blocked() {
               {c.unpaidOverstay.map((o) => (
                 <li key={`o${o.reservationId}`} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="font-medium text-slate-900">Unpaid overstay charge · {formatRM(o.amountSen)}</p>
-                    <p className="text-sm text-slate-600">
-                      <span className="font-mono">{o.plateNumber}</span> · booking #{o.reservationId}
+                    <p className="font-medium text-fg">Unpaid overstay charge · {formatRM(o.amountSen)}</p>
+                    <p className="text-sm text-muted">
+                      <Plate>{o.plateNumber}</Plate> · booking #{o.reservationId}
                     </p>
                   </div>
                   <ActionButton

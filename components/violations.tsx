@@ -2,19 +2,21 @@
 import type { ViolationStatus } from "@/generated/prisma/enums";
 import { formatRM } from "@/lib/money";
 import { REPORT_STATUS_LABEL } from "@/lib/violations/status";
+import { ShieldAlert } from "lucide-react";
+import { Badge, type BadgeTone } from "./ui";
 
-const REPORT_STYLE: Record<ViolationStatus, string> = {
-  submitted: "bg-blue-100 text-blue-800",
-  under_review: "bg-amber-100 text-amber-800",
-  approved: "bg-green-100 text-green-800",
-  rejected: "bg-slate-100 text-slate-600",
+const REPORT_TONE: Record<ViolationStatus, BadgeTone> = {
+  submitted: "accent",
+  under_review: "warning",
+  approved: "success",
+  rejected: "neutral",
 };
 
 export function ReportStatusBadge({ status }: { status: ViolationStatus }) {
   return (
-    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${REPORT_STYLE[status]}`}>
+    <Badge tone={REPORT_TONE[status]} dot>
       {REPORT_STATUS_LABEL[status]}
-    </span>
+    </Badge>
   );
 }
 
@@ -29,9 +31,12 @@ export function PenaltyNotice({
   overstayRatePercent: number;
 }) {
   return (
-    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-      <p className="font-medium">Parking rules</p>
-      <ul className="mt-1 list-disc pl-5">
+    <div className="rounded-xl border border-warning/25 bg-warning-soft px-4 py-3 text-sm text-fg">
+      <p className="flex items-center gap-2 font-semibold text-warning">
+        <ShieldAlert className="size-4" aria-hidden />
+        Parking rules
+      </p>
+      <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-muted marker:text-warning">
         {wrongSlotPenaltySen > 0 ? (
           <li>Park only in your assigned slot. A car found in another customer&apos;s slot is fined {formatRM(wrongSlotPenaltySen)}.</li>
         ) : null}
@@ -51,7 +56,7 @@ export function PhotoGrid({ photoIds, label }: { photoIds: number[]; label: stri
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {photoIds.map((id, i) => (
-        <a key={id} href={`/violations/photos/${id}`} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg border border-slate-200">
+        <a key={id} href={`/violations/photos/${id}`} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-line transition hover:opacity-90 hover:ring-2 hover:ring-accent/40">
           {/* eslint-disable-next-line @next/next/no-img-element -- private, access-checked photos are not optimised */}
           <img src={`/violations/photos/${id}`} alt={`${label}, photo ${i + 1}`} className="aspect-square w-full object-cover" />
         </a>

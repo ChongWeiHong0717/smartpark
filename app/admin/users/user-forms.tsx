@@ -43,11 +43,11 @@ export function ToggleActiveButton({ userId, isActive }: { userId: number; isAct
       <button
         type="submit"
         disabled={pending}
-        className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+        className="rounded-lg border border-line-strong px-3 py-1.5 text-sm text-fg hover:bg-surface-2 disabled:opacity-60"
       >
         {isActive ? "Disable" : "Enable"}
       </button>
-      {state?.message && !state.ok ? <span className="text-xs text-red-600">{state.message}</span> : null}
+      {state?.message && !state.ok ? <span className="text-xs text-danger">{state.message}</span> : null}
     </form>
   );
 }

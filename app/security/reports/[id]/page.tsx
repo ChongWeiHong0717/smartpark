@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ActionButton } from "@/components/action-button";
 import { AppShell } from "@/components/app-shell";
-import { Card, PageSkeleton } from "@/components/ui";
+import { Camera, Car, Gavel } from "lucide-react";
+import { BackLink, Card, PageSkeleton, Plate } from "@/components/ui";
 import { PhotoGrid, ReportStatusBadge } from "@/components/violations";
 import { requirePageRole } from "@/lib/auth/dal";
 import { formatRM } from "@/lib/money";
@@ -27,8 +28,8 @@ export default function ReportPage({ params }: PageProps<"/security/reports/[id]
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex justify-between gap-3 py-1.5">
-      <dt className="text-slate-600">{label}</dt>
-      <dd className="text-right font-medium text-slate-900">{children}</dd>
+      <dt className="text-muted">{label}</dt>
+      <dd className="text-right font-medium text-fg">{children}</dd>
     </div>
   );
 }
@@ -43,25 +44,20 @@ async function Report({ params }: { params: PageProps<"/security/reports/[id]">[
   const open = r.status === "submitted" || r.status === "under_review";
 
   return (
-    <AppShell user={user} title={`Report #${r.id}`}>
-      <p className="-mt-4 text-sm text-slate-600">
-        <Link href="/security/reports" className="text-blue-700 hover:underline">
-          ← All reports
-        </Link>
-      </p>
-
+    <AppShell user={user} title={`Report #${r.id}`} subtitle={<BackLink href="/security/reports">All reports</BackLink>}>
       <Card>
-        <div className="mb-3 flex items-center justify-between">
-          <p className="text-lg font-semibold text-slate-900">
-            {r.carparkName} · slot {r.slotLabel}
-          </p>
+        <div className="mb-4 flex items-center gap-4">
+          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-warning-soft font-mono text-lg font-bold text-warning">
+            {r.slotLabel}
+          </span>
+          <p className="min-w-0 flex-1 text-lg font-semibold text-fg">{r.carparkName}</p>
           <ReportStatusBadge status={r.status} />
         </div>
-        <dl className="divide-y divide-slate-100 text-sm">
+        <dl className="divide-y divide-line text-sm">
           <Row label="Reported">{formatKL(r.submittedAt)}</Row>
           <Row label="Received by server">{formatKL(r.createdAt)}</Row>
           <Row label="Reporter">
-            {r.reporter.name} · <span className="font-mono">{r.reporterPlate}</span>
+            {r.reporter.name} · <Plate>{r.reporterPlate}</Plate>
           </Row>
           <Row label="Reporter's booking">
             #{r.reservationId} · {formatKL(r.reservationStart)} – {formatKLTime(r.reservationEnd)}
@@ -77,21 +73,21 @@ async function Report({ params }: { params: PageProps<"/security/reports/[id]">[
             </Row>
           ) : null}
         </dl>
-        {r.description ? <p className="mt-3 text-sm text-slate-700">“{r.description}”</p> : null}
+        {r.description ? <blockquote className="mt-4 rounded-xl border-l-4 border-accent/40 bg-surface-2/60 px-4 py-2.5 text-sm text-fg italic">“{r.description}”</blockquote> : null}
       </Card>
 
-      <Card title="Photos">
+      <Card title="Photos" icon={Camera}>
         <PhotoGrid photoIds={r.photos.map((p) => p.id)} label={`Report #${r.id}`} />
-        <p className="mt-2 text-xs text-slate-500">Uploaded {r.photos[0] ? formatKL(r.photos[0].uploadedAt) : "—"} (server time).</p>
+        <p className="mt-2 text-xs text-subtle">Uploaded {r.photos[0] ? formatKL(r.photos[0].uploadedAt) : "—"} (server time).</p>
       </Card>
 
       {open && r.parkedOnSlot.length > 0 ? (
-        <Card title="Checked in on this slot">
-          <ul className="text-sm">
+        <Card title="Checked in on this slot" icon={Car}>
+          <ul className="flex flex-col gap-2 text-sm">
             {r.parkedOnSlot.map((p) => (
               <li key={p.reservationId}>
-                <span className="font-mono">{p.plateNumber}</span> · booking #{p.reservationId}, booked until {formatKLTime(p.endAt)}
-                {p.endAt.getTime() < r.submittedAt.getTime() ? <span className="text-amber-700"> · overstaying</span> : null}
+                <Plate>{p.plateNumber}</Plate> · booking #{p.reservationId}, booked until {formatKLTime(p.endAt)}
+                {p.endAt.getTime() < r.submittedAt.getTime() ? <span className="text-warning"> · overstaying</span> : null}
               </li>
             ))}
           </ul>
@@ -99,7 +95,7 @@ async function Report({ params }: { params: PageProps<"/security/reports/[id]">[
       ) : null}
 
       {open ? (
-        <Card title="Decision">
+        <Card title="Decision" icon={Gavel}>
           <div className="flex flex-col gap-4">
             {r.status === "submitted" ? (
               <ActionButton action={startReviewAction} fields={{ reportId: r.id }} label="Start review" pendingLabel="Starting…" tone="secondary" />
@@ -108,21 +104,21 @@ async function Report({ params }: { params: PageProps<"/security/reports/[id]">[
           </div>
         </Card>
       ) : (
-        <Card title="Decision">
-          <dl className="divide-y divide-slate-100 text-sm">
+        <Card title="Decision" icon={Gavel}>
+          <dl className="divide-y divide-line text-sm">
             <Row label="Decided">{r.decidedAt ? formatKL(r.decidedAt) : "—"}</Row>
             <Row label="Vehicle on site">{yesNo(r.vehicleOnSite)}</Row>
             <Row label="Photos clear">{yesNo(r.photosClear)}</Row>
             {r.offenderPlate ? (
               <Row label="Offending plate">
-                <span className="font-mono">{r.offenderPlate}</span>
+                <Plate>{r.offenderPlate}</Plate>
               </Row>
             ) : null}
             <Row label="Reason">{r.decisionReason ?? "—"}</Row>
           </dl>
-          {r.investigationNotes ? <p className="mt-3 text-sm whitespace-pre-wrap text-slate-700">{r.investigationNotes}</p> : null}
+          {r.investigationNotes ? <p className="mt-3 text-sm whitespace-pre-wrap text-fg">{r.investigationNotes}</p> : null}
           {r.penalty ? (
-            <div className="mt-4 flex flex-col gap-2 rounded-lg border border-slate-200 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-4 flex flex-col gap-2 rounded-xl border border-line bg-surface-2/50 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
               <p>
                 {PENALTY_REASON_LABEL[r.penalty.reason]} fine {formatRM(r.penalty.amountSen)}
                 {r.penalty.registered ? "" : " (unregistered plate, recorded only)"} ·{" "}
@@ -140,7 +136,7 @@ async function Report({ params }: { params: PageProps<"/security/reports/[id]">[
             </div>
           ) : null}
           {r.compensation ? (
-            <p className="mt-3 text-sm text-slate-700">
+            <p className="mt-3 text-sm text-fg">
               Reporter compensation {formatRM(r.compensation.amountSen)}:{" "}
               {r.compensation.status === "pending"
                 ? "waiting for an administrator's approval"
@@ -151,7 +147,7 @@ async function Report({ params }: { params: PageProps<"/security/reports/[id]">[
                 <>
                   {" "}
                   ·{" "}
-                  <Link href="/admin/compensation" className="text-blue-700 hover:underline">
+                  <Link href="/admin/compensation" className="text-accent-text hover:underline">
                     Review
                   </Link>
                 </>

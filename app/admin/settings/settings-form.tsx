@@ -10,8 +10,12 @@ const UNIT_LABEL = { minutes: "minutes", hours: "hours", days: "days", months: "
 export function SettingsForm({ settings }: { settings: Settings }) {
   const [state, action, pending] = useActionState(updateSettingsAction, undefined);
   return (
-    <form action={action} className="flex flex-col gap-4">
-      {state?.message ? <Alert tone={state.ok ? "success" : "error"}>{state.message}</Alert> : null}
+    <form action={action} className="grid gap-x-6 gap-y-5 md:grid-cols-2">
+      {state?.message ? (
+        <div className="md:col-span-2">
+          <Alert tone={state.ok ? "success" : "error"}>{state.message}</Alert>
+        </div>
+      ) : null}
       {SETTING_KEYS.map((key) => {
         const def = SETTING_DEFS[key];
         const money = def.unit === "sen";
@@ -25,13 +29,13 @@ export function SettingsForm({ settings }: { settings: Settings }) {
               required
               errors={state?.errors?.[key]}
             />
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-subtle">
               {def.help} Allowed: {money ? `RM ${(def.min / 100).toFixed(2)}–${(def.max / 100).toFixed(2)}` : `${def.min}–${def.max}`}.
             </p>
           </div>
         );
       })}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} className="md:col-span-2 md:justify-self-end">
         {pending ? "Saving…" : "Save settings"}
       </Button>
     </form>

@@ -39,9 +39,9 @@ export function Ghost({ cells, valid }: { cells: Point[]; valid: boolean }) {
           y={c.y + 0.03}
           width={0.94}
           height={0.94}
-          fill={valid ? "#22c55e" : "#ef4444"}
+          style={{ fill: valid ? "#22c55e" : "#ef4444", stroke: valid ? "#15803d" : "#b91c1c" }}
           fillOpacity={0.45}
-          stroke={valid ? "#15803d" : "#b91c1c"}
+          
           strokeWidth={0.05}
         />
       ))}
@@ -57,7 +57,7 @@ export function SelectionBox({ x, y, w = 1, h = 1 }: { x: number; y: number; w?:
       width={w + 0.08}
       height={h + 0.08}
       fill="none"
-      stroke="#facc15"
+      style={{ stroke: "#facc15" }}
       strokeWidth={0.1}
       pointerEvents="none"
     />
@@ -90,7 +90,7 @@ export function PaletteButton({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
       className={`flex touch-none select-none items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm ${
-        armed ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+        armed ? "border-accent bg-accent-soft text-accent-text" : "border-line-strong bg-surface text-fg hover:bg-surface-2"
       }`}
     >
       {swatch}
@@ -101,17 +101,17 @@ export function PaletteButton({
 
 export function IssueList({ errors, warnings }: { errors: Issue[]; warnings: Issue[] }) {
   if (errors.length === 0 && warnings.length === 0) {
-    return <p className="text-sm text-green-700">No problems found.</p>;
+    return <p className="text-sm text-success">No problems found.</p>;
   }
   return (
     <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto text-sm">
       {errors.map((i, n) => (
-        <li key={`e${n}`} className="text-red-700">
+        <li key={`e${n}`} className="text-danger">
           ✕ {i.message}
         </li>
       ))}
       {warnings.map((i, n) => (
-        <li key={`w${n}`} className="text-amber-700">
+        <li key={`w${n}`} className="text-warning">
           ! {i.message}
         </li>
       ))}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { Alert } from "@/components/ui";
+import { Alert, inputClass } from "@/components/ui";
 import { decideCompensationAction } from "./actions";
 
 /** Approve, or decline with a reason that is sent to the reporter. */
@@ -13,7 +13,7 @@ export function CompensationDecisionForm({ compensationId, amountLabel }: { comp
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="compensationId" value={compensationId} />
       {state?.message ? <Alert>{state.message}</Alert> : null}
-      <label htmlFor={`reason-${compensationId}`} className="text-sm font-medium text-slate-700">
+      <label htmlFor={`reason-${compensationId}`} className="text-sm font-medium text-fg">
         Reason (needed to decline; sent to the reporter)
       </label>
       <input
@@ -21,16 +21,16 @@ export function CompensationDecisionForm({ compensationId, amountLabel }: { comp
         name="reason"
         maxLength={255}
         aria-invalid={reasonError ? true : undefined}
-        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 aria-invalid:border-red-500"
+        className={inputClass}
       />
-      {reasonError ? <p className="text-sm text-red-600">{reasonError}</p> : null}
+      {reasonError ? <p className="text-sm text-danger">{reasonError}</p> : null}
       <div className="flex flex-wrap gap-2">
         <button
           type="submit"
           name="decision"
           value="approve"
           disabled={pending}
-          className="rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+          className="rounded-lg bg-accent px-4 py-2.5 font-medium text-white hover:bg-accent-hover disabled:opacity-60"
         >
           Approve {amountLabel}
         </button>
@@ -39,7 +39,7 @@ export function CompensationDecisionForm({ compensationId, amountLabel }: { comp
           name="decision"
           value="decline"
           disabled={pending}
-          className="rounded-lg border border-red-300 bg-white px-4 py-2.5 font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
+          className="rounded-lg border border-danger/30 bg-surface px-4 py-2.5 font-medium text-danger hover:bg-danger-soft disabled:opacity-60"
         >
           Decline
         </button>

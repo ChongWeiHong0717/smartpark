@@ -20,7 +20,7 @@ export function TopUpForm({ minLabel, maxLabel }: { minLabel: string; maxLabel: 
             type="button"
             onClick={() => setAmount(p)}
             aria-pressed={amount === p}
-            className="rounded-lg border border-slate-300 py-2 font-medium text-slate-800 hover:bg-slate-100 aria-pressed:border-blue-600 aria-pressed:bg-blue-50 aria-pressed:text-blue-800"
+            className="rounded-lg border border-line-strong py-2 font-medium text-fg hover:bg-surface-2 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-text"
           >
             RM {p}
           </button>
@@ -35,7 +35,7 @@ export function TopUpForm({ minLabel, maxLabel }: { minLabel: string; maxLabel: 
         required
         errors={state?.errors?.amount}
       />
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-subtle">
         Between {minLabel} and {maxLabel}. Payment is simulated: no card is charged.
       </p>
       <Button type="submit" disabled={pending}>

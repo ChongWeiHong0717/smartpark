@@ -2,15 +2,13 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
-import { Alert, Button } from "@/components/ui";
+import { Alert, Button, selectClass } from "@/components/ui";
 import { formatRM } from "@/lib/money";
 import { formatDuration } from "@/lib/time";
 import { bookAction, quoteAction, type QuoteView } from "./actions";
 
 type Option = { id: number; label: string };
 
-const selectClass =
-  "rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20";
 
 function Select({
   label,
@@ -28,8 +26,8 @@ function Select({
   error?: string;
 }) {
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={name} className="text-sm font-medium text-slate-700">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={name} className="text-sm font-medium text-fg">
         {label}
       </label>
       <select id={name} name={name} value={value} onChange={(e) => onChange(e.target.value)} className={selectClass}>
@@ -39,7 +37,7 @@ function Select({
           </option>
         ))}
       </select>
-      {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
     </div>
   );
 }
@@ -95,7 +93,7 @@ export function BookingForm({
   const blocked = !shownQuote || !shownQuote.ok || !shownQuote.enoughCredit || !shownQuote.slotAvailable;
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form action={action} className="flex flex-col gap-5">
       {state?.message ? <Alert>{state.message}</Alert> : null}
       <Select
         label="Carpark"
@@ -115,7 +113,7 @@ export function BookingForm({
       />
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1">
-          <label htmlFor="date" className="text-sm font-medium text-slate-700">
+          <label htmlFor="date" className="text-sm font-medium text-fg">
             Date
           </label>
           <input
@@ -129,7 +127,7 @@ export function BookingForm({
             required
             className={selectClass}
           />
-          {errors.date?.[0] ? <p className="text-sm text-red-600">{errors.date[0]}</p> : null}
+          {errors.date?.[0] ? <p className="text-sm text-danger">{errors.date[0]}</p> : null}
         </div>
         <Select
           label="Start time"
@@ -148,42 +146,43 @@ export function BookingForm({
         options={durations.map((m) => ({ value: String(m), label: formatDuration(m) }))}
         error={errors.durationMinutes?.[0]}
       />
-      <p className="text-xs text-slate-500">Times are Malaysia time. Every started hour is charged.</p>
+      <p className="text-xs text-subtle">Times are Malaysia time. Every started hour is charged.</p>
 
-      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm" aria-live="polite">
+      <div className="rounded-2xl border border-line bg-surface-2/70 p-4 text-sm" aria-live="polite">
         {!time ? (
-          <p className="text-slate-600">Choose a start time to see the price.</p>
+          <p className="text-muted">Choose a start time to see the price.</p>
         ) : quoting && !shownQuote ? (
-          <p className="text-slate-600">Checking…</p>
+          <p className="text-muted">Checking…</p>
         ) : shownQuote && !shownQuote.ok ? (
-          <p className="text-red-700">{shownQuote.error}</p>
+          <p className="text-danger">{shownQuote.error}</p>
         ) : shownQuote ? (
           <div className="flex flex-col gap-1">
-            <p className="flex justify-between">
-              <span>Fee</span> <span className="font-semibold tabular-nums">{formatRM(shownQuote.feeSen)}</span>
+            <p className="flex items-baseline justify-between">
+              <span className="font-medium">Fee</span>{" "}
+              <span className="text-2xl font-semibold tracking-tight tabular-nums">{formatRM(shownQuote.feeSen)}</span>
             </p>
-            <p className="flex justify-between text-slate-600">
+            <p className="flex justify-between text-muted">
               <span>Your credit</span> <span className="tabular-nums">{formatRM(shownQuote.balanceSen)}</span>
             </p>
             {shownQuote.enoughCredit ? (
-              <p className="flex justify-between text-slate-600">
+              <p className="flex justify-between text-muted">
                 <span>After booking</span>
                 <span className="tabular-nums">{formatRM(shownQuote.balanceSen - shownQuote.feeSen)}</span>
               </p>
             ) : (
-              <p className="text-red-700">
+              <p className="text-danger">
                 Not enough credit.{" "}
                 <Link href="/customer/credits" className="font-medium underline">
                   Top up
                 </Link>
               </p>
             )}
-            {!shownQuote.slotAvailable ? <p className="text-red-700">No slot is free at that time.</p> : null}
+            {!shownQuote.slotAvailable ? <p className="text-danger">No slot is free at that time.</p> : null}
           </div>
         ) : null}
       </div>
 
-      <Button type="submit" disabled={pending || quoting || blocked}>
+      <Button type="submit" disabled={pending || quoting || blocked} className="w-full py-3">
         {pending ? "Booking…" : shownQuote?.ok ? `Book and pay ${formatRM(shownQuote.feeSen)} from credits` : "Book"}
       </Button>
     </form>

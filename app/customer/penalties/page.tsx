@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
-import { Card, PageSkeleton } from "@/components/ui";
+import { CircleCheck } from "lucide-react";
+import { Card, EmptyState, PageSkeleton } from "@/components/ui";
 import { PenaltyNotice } from "@/components/violations";
 import { requirePageRole } from "@/lib/auth/dal";
 import { listMyPenalties } from "@/services/penalties";
@@ -22,14 +23,14 @@ async function Penalties() {
   const user = await requirePageRole("customer");
   const [penalties, settings] = await Promise.all([listMyPenalties(user), getSettings()]);
   return (
-    <AppShell user={user} title="Fines">
+    <AppShell user={user} title="Fines" subtitle="Fines for overstaying or parking in the wrong slot.">
       <PenaltyNotice
         wrongSlotPenaltySen={settings.wrongSlotPenaltySen}
         overstayPenaltySen={settings.overstayPenaltySen}
         overstayRatePercent={settings.overstayRatePercent}
       />
       <Card>
-        {penalties.length === 0 ? <p className="text-slate-600">You have no fines.</p> : <PenaltyList penalties={penalties} />}
+        {penalties.length === 0 ? <EmptyState icon={CircleCheck} title="You have no fines">Keep parking in your assigned slot and leaving on time.</EmptyState> : <PenaltyList penalties={penalties} />}
       </Card>
     </AppShell>
   );

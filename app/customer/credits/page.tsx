@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
 import { Amount, BalanceTile, CREDIT_KIND_LABEL } from "@/components/booking";
-import { Card, PageSkeleton } from "@/components/ui";
+import { CirclePlus, Receipt } from "lucide-react";
+import { Card, EmptyState, PageSkeleton } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
 import { formatRM } from "@/lib/money";
 import { formatKL } from "@/lib/time";
@@ -25,21 +26,23 @@ async function Credits() {
   const [balance, entries, settings] = await Promise.all([getMyBalance(user), listMyEntries(user), getSettings()]);
 
   return (
-    <AppShell user={user} title="Credits">
-      <BalanceTile balanceSen={balance} />
-      <Card title="Top up">
-        <TopUpForm minLabel={formatRM(settings.topUpMinSen)} maxLabel={formatRM(settings.topUpMaxSen)} />
-      </Card>
-      <Card title="History">
+    <AppShell user={user} title="Credits" subtitle="Top up your wallet and see every transaction.">
+      <div className="grid gap-4 md:grid-cols-2">
+        <BalanceTile balanceSen={balance} />
+        <Card title="Top up" icon={CirclePlus}>
+          <TopUpForm minLabel={formatRM(settings.topUpMinSen)} maxLabel={formatRM(settings.topUpMaxSen)} />
+        </Card>
+      </div>
+      <Card title="History" icon={Receipt}>
         {entries.length === 0 ? (
-          <p className="text-slate-600">No transactions yet.</p>
+          <EmptyState icon={Receipt} title="No transactions yet">Top-ups, bookings and refunds will be listed here.</EmptyState>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-line">
             {entries.map((e) => (
               <li key={e.id} className="flex items-center justify-between gap-3 py-3">
                 <div>
-                  <p className="font-medium text-slate-900">{CREDIT_KIND_LABEL[e.kind]}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="font-medium text-fg">{CREDIT_KIND_LABEL[e.kind]}</p>
+                  <p className="text-xs text-subtle">
                     {e.note} · {formatKL(e.createdAt)}
                   </p>
                 </div>

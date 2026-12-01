@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { AppShell } from "@/components/app-shell";
-import { Alert, Card, PageSkeleton } from "@/components/ui";
+import { CalendarPlus, Car, MapPinned } from "lucide-react";
+import { LinkButton } from "@/components/booking";
+import { Alert, Card, EmptyState, PageSkeleton } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
 import { formatRM } from "@/lib/money";
 import { klDateString } from "@/lib/time";
@@ -45,34 +47,23 @@ async function Book({ searchParams }: { searchParams: PageProps<"/customer/book"
   if (fined) {
     body = (
       <Alert>
-        You have an unpaid fine.{" "}
-        <Link href="/customer/penalties" className="font-medium underline">
-          Pay it
-        </Link>{" "}
-        before making a new booking.
+        You have an unpaid fine. <Link href="/customer/penalties">Pay it</Link> before making a new booking.
       </Alert>
     );
   } else if (owing) {
     body = (
       <Alert>
-        You have an unpaid overstay charge.{" "}
-        <Link href="/customer/reservations" className="font-medium underline">
-          Pay it
-        </Link>{" "}
-        before making a new booking.
+        You have an unpaid overstay charge. <Link href="/customer/reservations">Pay it</Link> before making a new booking.
       </Alert>
     );
   } else if (vehicles.length === 0) {
     body = (
-      <p className="text-slate-600">
-        Add a vehicle first.{" "}
-        <Link href="/customer/vehicles" className="font-medium text-blue-700 hover:underline">
-          Manage vehicles
-        </Link>
-      </p>
+      <EmptyState icon={Car} title="Add a vehicle first" action={<LinkButton href="/customer/vehicles" size="sm">Add a vehicle</LinkButton>}>
+        Bookings are made for one of your registered plates.
+      </EmptyState>
     );
   } else if (bookable.length === 0) {
-    body = <p className="text-slate-600">No carpark is open for booking yet.</p>;
+    body = <EmptyState icon={MapPinned} title="No carpark is open for booking yet" />;
   } else {
     body = (
       <BookingForm
@@ -88,8 +79,10 @@ async function Book({ searchParams }: { searchParams: PageProps<"/customer/book"
   }
 
   return (
-    <AppShell user={user} title="Book a slot">
-      <Card>{body}</Card>
+    <AppShell user={user} title="Book a slot" subtitle="Pick a time; we assign the free slot closest to the entrance.">
+      <Card title="Your booking" icon={CalendarPlus}>
+        {body}
+      </Card>
       <PenaltyNotice
         wrongSlotPenaltySen={settings.wrongSlotPenaltySen}
         overstayPenaltySen={settings.overstayPenaltySen}

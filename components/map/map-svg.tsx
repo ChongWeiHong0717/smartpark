@@ -17,22 +17,22 @@ import {
 import type { SlotStatus } from "@/lib/booking/occupancy";
 
 const COLORS = {
-  ground: "#f1f5f9",
-  grid: "#cbd5e1",
-  road: "#475569",
-  marking: "#f8fafc",
-  obstacle: "#1e293b",
-  entrance: "#16a34a",
-  exit: "#dc2626",
-  slot: "#dbeafe",
-  slotLine: "#1e3a8a",
-  buffer: "#fef3c7",
-  bufferLine: "#b45309",
-  unavailable: "#e2e8f0",
-  unavailableLine: "#64748b",
-  route: "#f59e0b",
-  routeEdge: "#78350f",
-  selected: "#f59e0b",
+  ground: "var(--map-floor)",
+  grid: "var(--map-grid)",
+  road: "var(--map-wall)",
+  marking: "var(--map-road)",
+  obstacle: "var(--map-ink)",
+  entrance: "var(--map-entry)",
+  exit: "var(--map-exit)",
+  slot: "var(--map-slot)",
+  slotLine: "var(--map-slot-ink)",
+  buffer: "var(--map-buffer)",
+  bufferLine: "var(--map-buffer-ink)",
+  unavailable: "var(--map-off)",
+  unavailableLine: "var(--map-off-ink)",
+  route: "var(--map-route)",
+  routeEdge: "var(--map-route-ink)",
+  selected: "var(--map-route)",
 };
 
 const ARROW: Record<Dir, string> = {
@@ -47,7 +47,7 @@ export function GridLines({ width, height }: { width: number; height: number }) 
   for (let x = 0; x <= width; x++) lines.push(<line key={`v${x}`} x1={x} y1={0} x2={x} y2={height} />);
   for (let y = 0; y <= height; y++) lines.push(<line key={`h${y}`} x1={0} y1={y} x2={width} y2={y} />);
   return (
-    <g stroke={COLORS.grid} strokeWidth={0.02} pointerEvents="none">
+    <g style={{ stroke: COLORS.grid }} strokeWidth={0.02} pointerEvents="none">
       {lines}
     </g>
   );
@@ -66,19 +66,19 @@ export function MapDefs({ idPrefix }: { idPrefix: string }) {
         markerHeight={3}
         orient="auto-start-reverse"
       >
-        <path d="M0,0 L10,5 L0,10 z" fill={COLORS.route} stroke={COLORS.routeEdge} strokeWidth={1} />
+        <path d="M0,0 L10,5 L0,10 z" style={{ fill: COLORS.route, stroke: COLORS.routeEdge }} strokeWidth={1} />
       </marker>
       <pattern id={`${idPrefix}-hatch`} width={0.25} height={0.25} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <line x1={0} y1={0} x2={0} y2={0.25} stroke={COLORS.unavailableLine} strokeWidth={0.06} />
+        <line x1={0} y1={0} x2={0} y2={0.25} style={{ stroke: COLORS.unavailableLine }} strokeWidth={0.06} />
       </pattern>
     </defs>
   );
 }
 
 export const PEDESTRIAN_STYLE: Record<PedestrianKind, { fill: string; title: string }> = {
-  mall_entrance: { fill: "#7c3aed", title: "Mall entrance" },
-  lift: { fill: "#0284c7", title: "Lift" },
-  escalator: { fill: "#0d9488", title: "Escalator" },
+  mall_entrance: { fill: "var(--map-mall)", title: "Mall entrance" },
+  lift: { fill: "var(--map-lift)", title: "Lift" },
+  escalator: { fill: "var(--map-escalator)", title: "Escalator" },
 };
 
 /** Icon for a walk-in access point, drawn in a unit cell at (0, 0). */
@@ -86,9 +86,9 @@ function PedestrianIcon({ kind }: { kind: PedestrianKind }) {
   if (kind === "mall_entrance") {
     // A door with a handle.
     return (
-      <g fill="none" stroke="#fff" strokeWidth={0.07} strokeLinejoin="round">
+      <g fill="none" style={{ stroke: "var(--map-icon)" }} strokeWidth={0.07} strokeLinejoin="round">
         <rect x={0.3} y={0.2} width={0.4} height={0.62} rx={0.03} />
-        <circle cx={0.6} cy={0.53} r={0.035} fill="#fff" stroke="none" />
+        <circle cx={0.6} cy={0.53} r={0.035} style={{ fill: "var(--map-icon)" }} stroke="none" />
         <line x1={0.2} y1={0.82} x2={0.8} y2={0.82} />
       </g>
     );
@@ -96,7 +96,7 @@ function PedestrianIcon({ kind }: { kind: PedestrianKind }) {
   if (kind === "lift") {
     // Up and down call arrows.
     return (
-      <g fill="#fff">
+      <g style={{ fill: "var(--map-icon)" }}>
         <polygon points="0.5,0.16 0.72,0.42 0.28,0.42" />
         <polygon points="0.5,0.84 0.28,0.58 0.72,0.58" />
       </g>
@@ -104,7 +104,7 @@ function PedestrianIcon({ kind }: { kind: PedestrianKind }) {
   }
   // Escalator: rising steps between two rails.
   return (
-    <g fill="none" stroke="#fff" strokeWidth={0.07} strokeLinejoin="round" strokeLinecap="round">
+    <g fill="none" style={{ stroke: "var(--map-icon)" }} strokeWidth={0.07} strokeLinejoin="round" strokeLinecap="round">
       <polyline points="0.18,0.8 0.36,0.8 0.36,0.64 0.52,0.64 0.52,0.48 0.68,0.48 0.68,0.32 0.84,0.32" />
       <line x1={0.18} y1={0.62} x2={0.7} y2={0.18} />
     </g>
@@ -118,7 +118,7 @@ function CellShape({ cell, neighbours }: { cell: Cell; neighbours: Set<string> }
     return (
       <g>
         <title>{style.title}</title>
-        <rect x={x + 0.04} y={y + 0.04} width={0.92} height={0.92} rx={0.18} fill={style.fill} />
+        <rect x={x + 0.04} y={y + 0.04} width={0.92} height={0.92} rx={0.18} style={{ fill: style.fill }} />
         <g transform={`translate(${x} ${y})`} pointerEvents="none">
           <PedestrianIcon kind={cell.kind} />
         </g>
@@ -126,12 +126,12 @@ function CellShape({ cell, neighbours }: { cell: Cell; neighbours: Set<string> }
     );
   }
   if (cell.kind === "obstacle") {
-    return <rect x={x + 0.04} y={y + 0.04} width={0.92} height={0.92} rx={0.08} fill={COLORS.obstacle} />;
+    return <rect x={x + 0.04} y={y + 0.04} width={0.92} height={0.92} rx={0.08} style={{ fill: COLORS.obstacle }} />;
   }
   const fill = cell.kind === "entrance" ? COLORS.entrance : cell.kind === "exit" ? COLORS.exit : COLORS.road;
   return (
     <g>
-      <rect x={x} y={y} width={1} height={1} fill={fill} />
+      <rect x={x} y={y} width={1} height={1} style={{ fill: fill }} />
       {cell.kind === "road" &&
         DIRS.filter((d) => neighbours.has(pointKey({ x: x + DELTA[d].x, y: y + DELTA[d].y }))).map((d) => (
           <line
@@ -140,19 +140,19 @@ function CellShape({ cell, neighbours }: { cell: Cell; neighbours: Set<string> }
             y1={y + 0.5}
             x2={x + 0.5 + DELTA[d].x * 0.5}
             y2={y + 0.5 + DELTA[d].y * 0.5}
-            stroke={COLORS.marking}
+            style={{ stroke: COLORS.marking }}
             strokeWidth={0.05}
             strokeDasharray="0.12 0.1"
           />
         ))}
       {cell.kind === "oneway" && cell.direction ? (
-        <polygon points={ARROW[cell.direction]} transform={`translate(${x} ${y})`} fill={COLORS.marking} />
+        <polygon points={ARROW[cell.direction]} transform={`translate(${x} ${y})`} style={{ fill: COLORS.marking }} />
       ) : null}
       {cell.kind === "entrance" || cell.kind === "exit" ? (
         <g pointerEvents="none">
-          <rect x={x + 0.1} y={y + 0.1} width={0.8} height={0.12} rx={0.04} fill="#fff" />
-          <rect x={x + 0.1} y={y + 0.1} width={0.2} height={0.12} fill={cell.kind === "entrance" ? "#facc15" : "#1e293b"} />
-          <rect x={x + 0.5} y={y + 0.1} width={0.2} height={0.12} fill={cell.kind === "entrance" ? "#facc15" : "#1e293b"} />
+          <rect x={x + 0.1} y={y + 0.1} width={0.8} height={0.12} rx={0.04} style={{ fill: "var(--map-icon)" }} />
+          <rect x={x + 0.1} y={y + 0.1} width={0.2} height={0.12} style={{ fill: cell.kind === "entrance" ? "var(--map-car)" : "var(--map-ink)" }} />
+          <rect x={x + 0.5} y={y + 0.1} width={0.2} height={0.12} style={{ fill: cell.kind === "entrance" ? "var(--map-car)" : "var(--map-ink)" }} />
         </g>
       ) : null}
       {cell.kind === "entrance" || cell.kind === "exit" ? (
@@ -161,7 +161,7 @@ function CellShape({ cell, neighbours }: { cell: Cell; neighbours: Set<string> }
           y={y + 0.6}
           fontSize={0.28}
           fontWeight={700}
-          fill="#fff"
+          style={{ fill: "var(--map-icon)" }}
           textAnchor="middle"
           dominantBaseline="central"
           pointerEvents="none"
@@ -175,9 +175,9 @@ function CellShape({ cell, neighbours }: { cell: Cell; neighbours: Set<string> }
 
 /** Live status tints (fill, line). Unavailable slots keep their hatching. */
 const STATUS_COLORS: Record<Exclude<SlotStatus, "unavailable">, [string, string]> = {
-  available: ["#dcfce7", "#166534"],
-  reserved: ["#fed7aa", "#c2410c"],
-  occupied: ["#fecaca", "#b91c1c"],
+  available: ["var(--map-free)", "var(--map-free-ink)"],
+  reserved: ["var(--map-reserved)", "var(--map-reserved-ink)"],
+  occupied: ["var(--map-occupied)", "var(--map-occupied-ink)"],
 };
 
 function SlotShape({
@@ -207,8 +207,8 @@ function SlotShape({
   const fontSize = Math.min(0.3, 1.5 / Math.max(slot.label.length, 1));
   return (
     <g>
-      {slot.isUnavailable ? <rect x={x} y={y} width={1} height={1} fill={COLORS.unavailable} /> : null}
-      <rect x={x} y={y} width={1} height={1} fill={fill} />
+      {slot.isUnavailable ? <rect x={x} y={y} width={1} height={1} style={{ fill: COLORS.unavailable }} /> : null}
+      <rect x={x} y={y} width={1} height={1} style={{ fill: fill }} />
       {DIRS.filter((d) => d !== facing).map((d) => {
         const [x1, y1, x2, y2] = sides[d];
         return (
@@ -218,7 +218,7 @@ function SlotShape({
             y1={y1}
             x2={x2}
             y2={y2}
-            stroke={line}
+            style={{ stroke: line }}
             strokeWidth={0.07}
             strokeDasharray={slot.isBuffer ? "0.15 0.08" : undefined}
           />
@@ -226,7 +226,7 @@ function SlotShape({
       })}
       {status === "occupied" ? (
         // A small car above the label.
-        <g pointerEvents="none" fill={line}>
+        <g pointerEvents="none" style={{ fill: line }}>
           <rect x={x + 0.3} y={y + 0.14} width={0.4} height={0.16} rx={0.05} />
           <rect x={x + 0.38} y={y + 0.08} width={0.24} height={0.1} rx={0.04} />
         </g>
@@ -236,7 +236,7 @@ function SlotShape({
         y={status === "occupied" ? y + 0.6 : y + 0.5}
         fontSize={fontSize}
         fontWeight={600}
-        fill={line}
+        style={{ fill: line }}
         textAnchor="middle"
         dominantBaseline="central"
         pointerEvents="none"
@@ -244,10 +244,10 @@ function SlotShape({
         {slot.label}
       </text>
       {unreachable ? (
-        <rect x={x + 0.05} y={y + 0.05} width={0.9} height={0.9} fill="none" stroke="#dc2626" strokeWidth={0.08} />
+        <rect x={x + 0.05} y={y + 0.05} width={0.9} height={0.9} fill="none" style={{ stroke: "var(--map-exit)" }} strokeWidth={0.08} />
       ) : null}
       {selected ? (
-        <rect x={x + 0.06} y={y + 0.06} width={0.88} height={0.88} rx={0.08} fill="none" stroke={COLORS.selected} strokeWidth={0.12} />
+        <rect x={x + 0.06} y={y + 0.06} width={0.88} height={0.88} rx={0.08} fill="none" style={{ stroke: COLORS.selected }} strokeWidth={0.12} />
       ) : null}
     </g>
   );
@@ -260,9 +260,9 @@ export function RouteLayer({ route, idPrefix }: { route: Point[]; idPrefix: stri
   const start = route[0]!;
   return (
     <g pointerEvents="none" strokeLinecap="round" strokeLinejoin="round" fill="none">
-      <polyline points={points} stroke={COLORS.routeEdge} strokeWidth={0.3} opacity={0.5} />
-      <polyline points={points} stroke={COLORS.route} strokeWidth={0.18} markerEnd={`url(#${idPrefix}-route-head)`} />
-      <circle cx={start.x + 0.5} cy={start.y + 0.5} r={0.18} fill="#fff" stroke={COLORS.routeEdge} strokeWidth={0.06} />
+      <polyline points={points} style={{ stroke: COLORS.routeEdge }} strokeWidth={0.3} opacity={0.5} />
+      <polyline points={points} style={{ stroke: COLORS.route }} strokeWidth={0.18} markerEnd={`url(#${idPrefix}-route-head)`} />
+      <circle cx={start.x + 0.5} cy={start.y + 0.5} r={0.18} style={{ fill: "var(--map-icon)", stroke: COLORS.routeEdge }} strokeWidth={0.06} />
     </g>
   );
 }
@@ -275,7 +275,7 @@ export function WalkLayer({ path }: { path: Point[] }) {
     <polyline
       points={points}
       fill="none"
-      stroke="#7c3aed"
+      style={{ stroke: "var(--map-mall)" }}
       strokeWidth={0.12}
       strokeDasharray="0.2 0.14"
       strokeLinecap="round"
@@ -347,12 +347,12 @@ export function CarparkMapSvg({
   return (
     <svg
       viewBox={`0 0 ${layout.width} ${layout.height}`}
-      className="h-auto w-full rounded-lg border border-slate-200"
+      className="h-auto w-full rounded-lg border border-line"
       role="img"
       aria-label={title}
     >
       <MapDefs idPrefix={idPrefix} />
-      <rect width={layout.width} height={layout.height} fill={COLORS.ground} />
+      <rect width={layout.width} height={layout.height} style={{ fill: COLORS.ground }} />
       <LayoutLayers layout={layout} idPrefix={idPrefix} selectedKey={selectedKey} slotStatus={slotStatus} />
       {walkPath ? <WalkLayer path={walkPath} /> : null}
       {route ? <RouteLayer route={route} idPrefix={idPrefix} /> : null}
@@ -391,18 +391,18 @@ export function MapLegend({
 }: { showRoute?: boolean; showWalk?: boolean; showStatus?: boolean } = {}) {
   const slotItems: [string, ReactNode][] = showStatus
     ? [
-        ["Free now", <span key="sa" className="inline-block h-3 w-3 rounded-sm border border-green-800 bg-green-100" />],
+        ["Free now", <span key="sa" className="inline-block h-3 w-3 rounded-sm border border-green-800 bg-success-soft" />],
         ["Reserved", <span key="sr" className="inline-block h-3 w-3 rounded-sm border border-orange-700 bg-orange-200" />],
         ["Occupied", <span key="so" className="inline-block h-3 w-3 rounded-sm border border-red-700 bg-red-200" />],
         ["Buffer slot (dashed)", <span key="b" className="inline-block h-3 w-3 rounded-sm border border-dashed border-slate-600" />],
       ]
     : [
-        ["Slot", <span key="s" className="inline-block h-3 w-3 rounded-sm border border-blue-900 bg-blue-100" />],
-        ["Buffer slot", <span key="b" className="inline-block h-3 w-3 rounded-sm border border-dashed border-amber-700 bg-amber-100" />],
+        ["Slot", <span key="s" className="inline-block h-3 w-3 rounded-sm border border-blue-900 bg-accent-soft" />],
+        ["Buffer slot", <span key="b" className="inline-block h-3 w-3 rounded-sm border border-dashed border-amber-700 bg-warning-soft" />],
       ];
   const items: [string, ReactNode][] = [
     ["Entry gate (boom gate)", <span key="e" className="inline-block h-3 w-3 rounded-sm bg-green-600" />],
-    ["Exit gate", <span key="x" className="inline-block h-3 w-3 rounded-sm bg-red-600" />],
+    ["Exit gate", <span key="x" className="inline-block h-3 w-3 rounded-sm bg-danger" />],
     ["Road", <span key="r" className="inline-block h-3 w-3 rounded-sm bg-slate-600" />],
     ...slotItems,
     ["Unavailable", <span key="u" className="inline-block h-3 w-3 rounded-sm border border-slate-500 bg-slate-300" />],
@@ -412,7 +412,7 @@ export function MapLegend({
     ["Escalator", <span key="k" className="inline-block h-3 w-3 rounded bg-teal-600" />],
   ];
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
       {items.map(([label, swatch]) => (
         <li key={label} className="flex items-center gap-1.5">
           {swatch}
@@ -420,7 +420,7 @@ export function MapLegend({
         </li>
       ))}
       <li className="flex items-center gap-1.5">
-        <span className="font-bold text-slate-700">▶</span> One-way lane
+        <span className="font-bold text-fg">▶</span> One-way lane
       </li>
       {showRoute ? (
         <li className="flex items-center gap-1.5">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Alert, Button, Field } from "@/components/ui";
+import { Alert, Button, Field, inputClass } from "@/components/ui";
 import { decideReportAction } from "../../actions";
 
 /** Approve or reject a violation report. The server enforces every rule again. */
@@ -19,7 +19,7 @@ export function DecisionForm({ reportId, suggestedPlate }: { reportId: number; s
       {state?.message ? <Alert>{state.message}</Alert> : null}
 
       <fieldset className="flex gap-4">
-        <legend className="mb-1 text-sm font-medium text-slate-700">Decision</legend>
+        <legend className="mb-1 text-sm font-medium text-fg">Decision</legend>
         {(["approve", "reject"] as const).map((d) => (
           <label key={d} className="flex items-center gap-2 text-sm">
             <input type="radio" name="decision" value={d} checked={decision === d} onChange={() => setDecision(d)} />
@@ -38,7 +38,7 @@ export function DecisionForm({ reportId, suggestedPlate }: { reportId: number; s
           The photos clearly show the plate and the slot number
         </label>
         {blocked ? (
-          <p className="text-amber-700">The car had left and the photos are not clear: this report can only be rejected.</p>
+          <p className="text-warning">The car had left and the photos are not clear: this report can only be rejected.</p>
         ) : null}
       </div>
 
@@ -52,7 +52,7 @@ export function DecisionForm({ reportId, suggestedPlate }: { reportId: number; s
       />
       <Field label="Reason (shown to the customer)" name="reason" maxLength={255} required errors={state?.errors?.reason} />
       <div className="flex flex-col gap-1">
-        <label htmlFor="notes" className="text-sm font-medium text-slate-700">
+        <label htmlFor="notes" className="text-sm font-medium text-fg">
           Investigation notes (staff only)
         </label>
         <textarea
@@ -60,9 +60,9 @@ export function DecisionForm({ reportId, suggestedPlate }: { reportId: number; s
           name="notes"
           rows={4}
           maxLength={5000}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+          className={inputClass}
         />
-        {state?.errors?.notes?.[0] ? <p className="text-sm text-red-600">{state.errors.notes[0]}</p> : null}
+        {state?.errors?.notes?.[0] ? <p className="text-sm text-danger">{state.errors.notes[0]}</p> : null}
       </div>
       <Button type="submit" disabled={pending || blocked}>
         {pending ? "Saving…" : decision === "approve" ? "Approve report" : "Reject report"}

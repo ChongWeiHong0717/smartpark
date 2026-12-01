@@ -35,7 +35,7 @@ export function RoutePreview({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-slate-600">Tap a slot to preview its route.</p>
+      <p className="text-sm text-muted">Tap a slot to preview its route.</p>
       <CarparkMapSvg
         layout={layout}
         title={title}
@@ -46,7 +46,7 @@ export function RoutePreview({
         slotLabel={describe}
         slotStatus={slotStatus}
       />
-      <p className="min-h-5 text-sm text-slate-800" aria-live="polite">
+      <p className="min-h-5 text-sm text-fg" aria-live="polite">
         {selected
           ? `${route ? `Route to ${selected.label}: ${route.length - 1} steps from the entry gate.` : `No route from the entry gate to ${selected.label}.`}${
               slotStatus?.[selected.key] ? ` ${SLOT_STATUS_LABEL[slotStatus[selected.key]!]} now.` : ""

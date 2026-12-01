@@ -1,26 +1,166 @@
 @import "tailwindcss";
 
+/*
+ * Semantic design tokens. Pages use utilities such as bg-surface, text-muted, border-line
+ * and bg-accent-soft; dark mode comes from swapping these variables, not from dark: variants.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  color-scheme: light dark;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --surface-2: #f1f3f9;
+  --line: #e3e6ef;
+  --line-strong: #cdd2df;
+  --fg: #0f172a;
+  --muted: #526077;
+  --subtle: #8390a6;
+
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-fg: #ffffff;
+  --accent-soft: #eef0ff;
+  --accent-text: #4338ca;
+
+  --success: #15803d;
+  --success-soft: #e8f7ee;
+  --warning: #b45309;
+  --warning-soft: #fdf3e2;
+  --danger: #dc2626;
+  --danger-soft: #fdeceb;
+  --info: #0369a1;
+  --info-soft: #e6f3fb;
+
+  --shadow-color: 220 40% 20%;
+
+  /* Carpark map */
+  --map-floor: #f1f5f9;
+  --map-grid: #cbd5e1;
+  --map-wall: #475569;
+  --map-road: #f8fafc;
+  --map-ink: #1e293b;
+  --map-entry: #16a34a;
+  --map-exit: #dc2626;
+  --map-slot: #dbeafe;
+  --map-slot-ink: #1e3a8a;
+  --map-buffer: #fef3c7;
+  --map-buffer-ink: #b45309;
+  --map-off: #e2e8f0;
+  --map-off-ink: #64748b;
+  --map-route: #f59e0b;
+  --map-route-ink: #78350f;
+  --map-mall: #7c3aed;
+  --map-lift: #0284c7;
+  --map-escalator: #0d9488;
+  --map-free: #dcfce7;
+  --map-free-ink: #166534;
+  --map-reserved: #fed7aa;
+  --map-reserved-ink: #c2410c;
+  --map-occupied: #fecaca;
+  --map-occupied-ink: #b91c1c;
+  --map-icon: #ffffff;
+  --map-car: #facc15;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --bg: #0b0d14;
+    --surface: #131722;
+    --surface-2: #1a1f2d;
+    --line: #262c3d;
+    --line-strong: #353d53;
+    --fg: #e7eaf2;
+    --muted: #a0a9bd;
+    --subtle: #6d778d;
+
+    --accent: #6d66f6;
+    --accent-hover: #827cf8;
+    --accent-fg: #ffffff;
+    --accent-soft: #1f1d45;
+    --accent-text: #a5a1ff;
+
+    --success: #4ade80;
+    --success-soft: #11291c;
+    --warning: #fbbf24;
+    --warning-soft: #2e2210;
+    --danger: #f87171;
+    --danger-soft: #331616;
+    --info: #38bdf8;
+    --info-soft: #0f2533;
+
+    --shadow-color: 230 50% 2%;
+
+    --map-floor: #161b27;
+    --map-grid: #2b3346;
+    --map-wall: #8a96ad;
+    --map-road: #1d2332;
+    --map-ink: #e2e8f0;
+    --map-entry: #22c55e;
+    --map-exit: #ef4444;
+    --map-slot: #1e2b4a;
+    --map-slot-ink: #bfd3ff;
+    --map-buffer: #3a2c10;
+    --map-buffer-ink: #fbbf24;
+    --map-off: #262c3a;
+    --map-off-ink: #8a94a8;
+    --map-route: #fbbf24;
+    --map-route-ink: #fde68a;
+    --map-mall: #8b5cf6;
+    --map-lift: #0ea5e9;
+    --map-escalator: #14b8a6;
+    --map-free: #123222;
+    --map-free-ink: #86efac;
+    --map-reserved: #3d2512;
+    --map-reserved-ink: #fdba74;
+    --map-occupied: #3f1717;
+    --map-occupied-ink: #fca5a5;
+    --map-icon: #ffffff;
+    --map-car: #facc15;
   }
 }
 
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --shadow-card: 0 1px 2px hsl(var(--shadow-color) / 0.06), 0 4px 16px -6px hsl(var(--shadow-color) / 0.1);
+  --shadow-pop: 0 10px 40px -10px hsl(var(--shadow-color) / 0.35);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  color-scheme: inherit;
 }

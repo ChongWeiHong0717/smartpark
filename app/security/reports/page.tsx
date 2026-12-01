@@ -26,14 +26,14 @@ async function Reports({ searchParams }: { searchParams: PageProps<"/security/re
   const filters = [{ value: "", label: "All" }, ...VIOLATION_STATUSES.map((s) => ({ value: s, label: REPORT_STATUS_LABEL[s] }))];
 
   return (
-    <AppShell user={user} title="Violation reports">
-      <nav className="flex flex-wrap gap-2 text-sm" aria-label="Filter by status">
+    <AppShell user={user} title="Violation reports" subtitle="Reports of cars parked in someone else's slot.">
+      <nav className="flex w-fit flex-wrap gap-1 rounded-xl border border-line bg-surface p-1 text-sm shadow-xs" aria-label="Filter by status">
         {filters.map((f) => (
           <Link
             key={f.value}
             href={f.value ? `/security/reports?status=${f.value}` : "/security/reports"}
             aria-current={current === f.value ? "page" : undefined}
-            className="rounded-full border border-slate-300 px-3 py-1 text-slate-700 hover:bg-slate-100 aria-[current=page]:border-blue-600 aria-[current=page]:bg-blue-50 aria-[current=page]:text-blue-800"
+            className="rounded-lg px-3 py-1.5 font-medium text-muted transition hover:bg-surface-2 hover:text-fg aria-[current=page]:bg-accent aria-[current=page]:text-accent-fg aria-[current=page]:shadow-sm"
           >
             {f.label}
           </Link>

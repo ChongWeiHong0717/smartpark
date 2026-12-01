@@ -52,15 +52,15 @@ function strokeCells(layout: Layout, tool: LayoutTool, cells: Point[], rotation:
 }
 
 const SWATCH: Record<LayoutTool, string> = {
-  eraser: "bg-white border border-dashed border-red-500",
-  slot: "bg-blue-100 border border-blue-900",
-  slotRow5: "bg-blue-100 border border-blue-900",
+  eraser: "bg-surface border border-dashed border-danger",
+  slot: "bg-accent-soft border border-blue-900",
+  slotRow5: "bg-accent-soft border border-blue-900",
   road: "bg-slate-600",
   roadStrip5: "bg-slate-600",
   oneway: "bg-slate-600",
   obstacle: "bg-slate-800",
   entrance: "bg-green-600",
-  exit: "bg-red-600",
+  exit: "bg-danger",
   mall_entrance: "bg-violet-600",
   lift: "bg-sky-600",
   escalator: "bg-teal-600",
@@ -245,7 +245,7 @@ export function LayoutEditor({ initial }: { initial: CarparkLayout }) {
             type="button"
             onClick={history.undo}
             disabled={!history.canUndo}
-            className="rounded-lg border border-slate-300 px-3 py-2 disabled:opacity-40"
+            className="rounded-lg border border-line-strong px-3 py-2 disabled:opacity-40"
           >
             Undo
           </button>
@@ -253,11 +253,11 @@ export function LayoutEditor({ initial }: { initial: CarparkLayout }) {
             type="button"
             onClick={history.redo}
             disabled={!history.canRedo}
-            className="rounded-lg border border-slate-300 px-3 py-2 disabled:opacity-40"
+            className="rounded-lg border border-line-strong px-3 py-2 disabled:opacity-40"
           >
             Redo
           </button>
-          <span className="text-slate-500">
+          <span className="text-subtle">
             {hover ? `(${hover.x}, ${hover.y})` : ""} · version {version}
             {stroke?.moved ? ` · ${stroke.tool === "eraser" ? "removing" : "placing"} ${stroke.count}` : ""}
           </span>
@@ -272,7 +272,7 @@ export function LayoutEditor({ initial }: { initial: CarparkLayout }) {
             ) : null}
           </Alert>
         ) : null}
-        <div className="overflow-auto rounded-lg border border-slate-200 bg-white">
+        <div className="overflow-auto rounded-lg border border-line bg-surface">
           <svg
             ref={svgRef}
             width={layout.width * CELL_PX}
@@ -316,7 +316,7 @@ export function LayoutEditor({ initial }: { initial: CarparkLayout }) {
             onPointerLeave={() => setHover(null)}
           >
             <MapDefs idPrefix="editor" />
-            <rect width={layout.width} height={layout.height} fill="#f1f5f9" />
+            <rect width={layout.width} height={layout.height} style={{ fill: "var(--map-floor)" }} />
             <LayoutLayers layout={shown} idPrefix="editor" unreachableKeys={stroke ? undefined : unreachable} />
             <GridLines width={layout.width} height={layout.height} />
             {selectionPoint ? <SelectionBox x={selectionPoint.x} y={selectionPoint.y} /> : null}
@@ -324,7 +324,7 @@ export function LayoutEditor({ initial }: { initial: CarparkLayout }) {
           </svg>
         </div>
         <MapLegend />
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-subtle">
           Drag a piece onto the grid, or click it once and then click or drag across cells to place many (hold Shift
           for a straight line). Pick the Eraser and drag to clear cells. With nothing picked, drag placed items to move
           them. Keys: R rotate · Delete remove · Esc cancel · Ctrl+Z / Ctrl+Y undo and redo.
@@ -333,7 +333,7 @@ export function LayoutEditor({ initial }: { initial: CarparkLayout }) {
 
       <aside className="flex w-full shrink-0 flex-col gap-4 lg:w-72">
         <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold text-slate-900">Pieces</h2>
+          <h2 className="text-sm font-semibold text-fg">Pieces</h2>
           <div className="grid grid-cols-2 gap-2">
             {LAYOUT_TOOLS.map((piece) => (
               <PaletteButton
@@ -364,30 +364,30 @@ export function LayoutEditor({ initial }: { initial: CarparkLayout }) {
               />
             ))}
           </div>
-          <div className="flex items-center justify-between gap-2 text-sm text-slate-600">
+          <div className="flex items-center justify-between gap-2 text-sm text-muted">
             <span>
-              Facing / direction: <strong className="text-slate-900">{DIR_ARROW[rotationDir(rotation)]}</strong>
+              Facing / direction: <strong className="text-fg">{DIR_ARROW[rotationDir(rotation)]}</strong>
             </span>
             <button
               type="button"
-              className="rounded-lg border border-slate-300 px-2 py-1"
+              className="rounded-lg border border-line-strong px-2 py-1"
               onClick={() => setRotation((r) => (r + 1) % 4)}
             >
               Rotate (R)
             </button>
           </div>
-          <label className="flex items-center justify-between gap-2 text-sm text-slate-600">
+          <label className="flex items-center justify-between gap-2 text-sm text-muted">
             New slot label prefix
             <input
               value={prefix}
               onChange={(e) => setPrefix(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3))}
-              className="w-16 rounded border border-slate-300 px-2 py-1 text-slate-900"
+              className="w-16 rounded border border-line-strong px-2 py-1 text-fg"
             />
           </label>
         </section>
 
-        <section className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3">
-          <h2 className="text-sm font-semibold text-slate-900">Selected</h2>
+        <section className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
+          <h2 className="text-sm font-semibold text-fg">Selected</h2>
           {selectedSlot ? (
             <SlotPanel
               key={selectedSlot.key}
@@ -398,23 +398,23 @@ export function LayoutEditor({ initial }: { initial: CarparkLayout }) {
             />
           ) : selectedCell ? (
             <div className="flex flex-col gap-2 text-sm">
-              <p className="capitalize text-slate-700">
+              <p className="capitalize text-fg">
                 {selectedCell.kind === "oneway" ? `One-way lane ${DIR_ARROW[selectedCell.direction ?? "E"]}` : selectedCell.kind} at (
                 {selectedCell.x}, {selectedCell.y})
               </p>
               <div className="flex gap-2">
                 {selectedCell.kind === "oneway" ? (
-                  <button type="button" onClick={rotateSelected} className="rounded-lg border border-slate-300 px-3 py-1.5">
+                  <button type="button" onClick={rotateSelected} className="rounded-lg border border-line-strong px-3 py-1.5">
                     Rotate
                   </button>
                 ) : null}
-                <button type="button" onClick={removeSelected} className="rounded-lg border border-slate-300 px-3 py-1.5 text-red-700">
+                <button type="button" onClick={removeSelected} className="rounded-lg border border-line-strong px-3 py-1.5 text-danger">
                   Remove
                 </button>
               </div>
             </div>
           ) : (
-            <p className="text-sm text-slate-500">Click an item on the grid to edit it.</p>
+            <p className="text-sm text-subtle">Click an item on the grid to edit it.</p>
           )}
         </section>
 
@@ -426,9 +426,9 @@ export function LayoutEditor({ initial }: { initial: CarparkLayout }) {
         />
 
         <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-semibold text-slate-900">Checks</h2>
+          <h2 className="text-sm font-semibold text-fg">Checks</h2>
           <IssueList errors={validation.errors} warnings={validation.warnings} />
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-subtle">
             {layout.slots.length} slots · {layout.slots.filter((s) => s.isBuffer).length} buffer ·{" "}
             {layout.slots.filter((s) => s.isUnavailable).length} unavailable
           </p>
@@ -458,14 +458,14 @@ function SlotPanel({
   return (
     <div className="flex flex-col gap-2 text-sm">
       <label className="flex flex-col gap-1">
-        <span className="text-slate-600">Label</span>
+        <span className="text-muted">Label</span>
         <input
           value={label}
           maxLength={LIMITS.maxLabelLength}
           onChange={(e) => setLabel(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => e.key === "Enter" && commit()}
-          className="rounded border border-slate-300 px-2 py-1.5 text-slate-900"
+          className="rounded border border-line-strong px-2 py-1.5 text-fg"
         />
       </label>
       <label className="flex items-center gap-2">
@@ -476,14 +476,14 @@ function SlotPanel({
         <input type="checkbox" checked={slot.isUnavailable} onChange={(e) => onChange({ isUnavailable: e.target.checked })} />
         Unavailable
       </label>
-      <p className="text-slate-600">
+      <p className="text-muted">
         Opens to the road: <strong>{DIR_ARROW[slot.facing]}</strong> at ({slot.x}, {slot.y})
       </p>
       <div className="flex gap-2">
-        <button type="button" onClick={onRotate} className="rounded-lg border border-slate-300 px-3 py-1.5">
+        <button type="button" onClick={onRotate} className="rounded-lg border border-line-strong px-3 py-1.5">
           Rotate
         </button>
-        <button type="button" onClick={onRemove} className="rounded-lg border border-slate-300 px-3 py-1.5 text-red-700">
+        <button type="button" onClick={onRemove} className="rounded-lg border border-line-strong px-3 py-1.5 text-danger">
           Remove
         </button>
       </div>
@@ -503,28 +503,28 @@ function SizeForm({ width, height, onApply }: { width: number; height: number; o
       }}
     >
       <label className="flex flex-col gap-1">
-        <span className="text-slate-600">Width</span>
+        <span className="text-muted">Width</span>
         <input
           type="number"
           min={LIMITS.minGrid}
           max={LIMITS.maxGridWidth}
           value={w}
           onChange={(e) => setW(e.target.value)}
-          className="w-20 rounded border border-slate-300 px-2 py-1.5"
+          className="w-20 rounded border border-line-strong px-2 py-1.5"
         />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-slate-600">Height</span>
+        <span className="text-muted">Height</span>
         <input
           type="number"
           min={LIMITS.minGrid}
           max={LIMITS.maxGridHeight}
           value={h}
           onChange={(e) => setH(e.target.value)}
-          className="w-20 rounded border border-slate-300 px-2 py-1.5"
+          className="w-20 rounded border border-line-strong px-2 py-1.5"
         />
       </label>
-      <button type="submit" className="rounded-lg border border-slate-300 px-3 py-1.5">
+      <button type="submit" className="rounded-lg border border-line-strong px-3 py-1.5">
         Resize
       </button>
     </form>

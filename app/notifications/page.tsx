@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ActionButton } from "@/components/action-button";
+import { BellOff } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { NotificationList } from "@/components/notifications";
-import { Card, PageSkeleton } from "@/components/ui";
+import { Card, PageSkeleton, EmptyState } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
 import { listMyNotifications } from "@/services/notifications";
 import { markAllReadAction } from "./actions";
@@ -23,17 +24,21 @@ async function Notifications() {
   const notifications = await listMyNotifications(user);
   const unread = notifications.some((n) => !n.readAt);
   return (
-    <AppShell user={user} title="Notifications">
+    <AppShell
+      user={user}
+      title="Notifications"
+      subtitle="Decisions on your reports, fines and compensation."
+      actions={
+        unread ? (
+          <ActionButton action={markAllReadAction} fields={{}} label="Mark all as read" pendingLabel="Marking…" tone="secondary" />
+        ) : null
+      }
+    >
       <Card>
         {notifications.length === 0 ? (
-          <p className="text-slate-600">No notifications yet.</p>
+          <EmptyState icon={BellOff} title="No notifications yet">We will let you know when something needs your attention.</EmptyState>
         ) : (
-          <div className="flex flex-col gap-4">
-            <NotificationList notifications={notifications} />
-            {unread ? (
-              <ActionButton action={markAllReadAction} fields={{}} label="Mark all as read" pendingLabel="Marking…" tone="secondary" />
-            ) : null}
-          </div>
+          <NotificationList notifications={notifications} />
         )}
       </Card>
     </AppShell>

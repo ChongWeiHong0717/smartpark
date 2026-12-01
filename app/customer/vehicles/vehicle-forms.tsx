@@ -37,12 +37,12 @@ export function RemoveVehicleButton({ vehicleId, plateNumber }: { vehicleId: num
   return (
     <form action={action} className="flex items-center gap-2">
       <input type="hidden" name="vehicleId" value={vehicleId} />
-      {state?.message && !state.ok ? <span className="text-sm text-red-600">{state.message}</span> : null}
+      {state?.message && !state.ok ? <span className="text-sm text-danger">{state.message}</span> : null}
       <button
         type="submit"
         disabled={pending}
         aria-label={`Remove ${plateNumber}`}
-        className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-red-50 hover:text-red-700 disabled:opacity-60"
+        className="rounded-lg border border-line-strong px-3 py-1.5 text-sm text-fg hover:bg-danger-soft hover:text-danger disabled:opacity-60"
       >
         {pending ? "Removing…" : "Remove"}
       </button>

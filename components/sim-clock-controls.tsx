@@ -48,14 +48,14 @@ export function SimClockControls({
 }) {
   const [message, action, pending] = useActionState(clockAction, undefined);
   const button =
-    "rounded-md border border-amber-400 bg-white px-2 py-1 text-xs font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-60";
+    "rounded-lg border border-warning/30 bg-surface px-2 py-1 text-xs font-medium text-warning transition hover:bg-warning-soft disabled:opacity-50";
 
   return (
-    <div className="border-b border-amber-300 bg-amber-50 text-amber-950" role="region" aria-label="Simulated clock">
-      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-sm">
+    <div className="border-b border-warning/30 bg-warning-soft text-fg" role="region" aria-label="Simulated clock">
+      <div className="mx-auto flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-1.5 text-sm">
         <p>
-          <span className="font-semibold">Simulated time:</span> <TickingTime key={nowMs} nowMs={nowMs} />{" "}
-          <span className="text-amber-800">({describeOffset(offsetSeconds)})</span>
+          <span className="font-semibold text-warning">Simulated time:</span> <TickingTime key={nowMs} nowMs={nowMs} />{" "}
+          <span className="text-muted">({describeOffset(offsetSeconds)})</span>
         </p>
         <form action={action} className="flex flex-wrap gap-1">
           <input type="hidden" name="intent" value="shift" />
@@ -76,7 +76,7 @@ export function SimClockControls({
             type="date"
             defaultValue={defaultDate}
             key={`d${defaultDate}`}
-            className="rounded-md border border-amber-400 bg-white px-1.5 py-0.5 text-xs"
+            className="rounded-lg border border-warning/30 bg-surface px-1.5 py-0.5 text-xs text-fg"
           />
           <label className="sr-only" htmlFor="sim-time">
             Time
@@ -88,7 +88,7 @@ export function SimClockControls({
             step={60}
             defaultValue={defaultTime}
             key={`t${defaultTime}`}
-            className="rounded-md border border-amber-400 bg-white px-1.5 py-0.5 text-xs"
+            className="rounded-lg border border-warning/30 bg-surface px-1.5 py-0.5 text-xs text-fg"
           />
           <button type="submit" disabled={pending} className={button}>
             Set
@@ -101,7 +101,7 @@ export function SimClockControls({
           </button>
         </form>
         {message?.message ? (
-          <p role="status" className={`text-xs ${message.ok ? "text-amber-900" : "text-red-700"}`}>
+          <p role="status" className={`text-xs ${message.ok ? "text-warning" : "text-danger"}`}>
             {message.message}
           </p>
         ) : null}
