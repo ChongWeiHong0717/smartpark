@@ -95,6 +95,7 @@ describe("access", () => {
           unavailableCount: 1,
           unreachableCount: 1,
           assignableCount: 3,
+          freeNowCount: 3,
         },
       ]);
       await expect(createCarpark(actor, { name: "X", hourlyRate: "1" })).rejects.toThrow(AuthorizationError);

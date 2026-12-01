@@ -7,6 +7,8 @@ import { requirePageRole } from "@/lib/auth/dal";
 import { formatKL, formatKLTime } from "@/lib/time";
 import { getMyBalance } from "@/services/credits";
 import { listMyReservations } from "@/services/reservations";
+import { NotificationList } from "@/components/notifications";
+import { listMyNotifications } from "@/services/notifications";
 import { listMyPenalties } from "@/services/penalties";
 import { listVehicles } from "@/services/vehicles";
 import { PenaltyList } from "./penalty-list";
@@ -28,6 +30,7 @@ async function CustomerHome() {
     listMyPenalties(user),
   ]);
   const unpaidFines = penalties.filter((p) => !p.settledAt);
+  const unread = (await listMyNotifications(user, 5)).filter((n) => !n.readAt);
   const upcoming = reservations
     .filter((r) => r.status === "booked" || r.status === "checked_in")
     .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
@@ -43,6 +46,14 @@ async function CustomerHome() {
           </Link>
           .
         </Alert>
+      ) : null}
+      {unread.length > 0 ? (
+        <Card title="New for you">
+          <NotificationList notifications={unread} />
+          <Link href="/notifications" className="mt-2 inline-block text-sm font-medium text-blue-700 hover:underline">
+            All notifications
+          </Link>
+        </Card>
       ) : null}
       {unpaidFines.length > 0 ? (
         <Card title="Unpaid fine">

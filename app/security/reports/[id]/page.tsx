@@ -139,6 +139,25 @@ async function Report({ params }: { params: PageProps<"/security/reports/[id]">[
               ) : null}
             </div>
           ) : null}
+          {r.compensation ? (
+            <p className="mt-3 text-sm text-slate-700">
+              Reporter compensation {formatRM(r.compensation.amountSen)}:{" "}
+              {r.compensation.status === "pending"
+                ? "waiting for an administrator's approval"
+                : r.compensation.status === "approved"
+                  ? "approved and credited"
+                  : `declined${r.compensation.declineReason ? ` (${r.compensation.declineReason})` : ""}`}
+              {user.role === "admin" && r.compensation.status === "pending" ? (
+                <>
+                  {" "}
+                  ·{" "}
+                  <Link href="/admin/compensation" className="text-blue-700 hover:underline">
+                    Review
+                  </Link>
+                </>
+              ) : null}
+            </p>
+          ) : null}
         </Card>
       )}
     </AppShell>

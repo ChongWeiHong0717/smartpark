@@ -27,6 +27,7 @@ import {
   startReview,
   submitReport,
 } from "@/services/violations";
+import { decideCompensation } from "@/services/compensation";
 import { booking, bookingCarpark, customerWithCredit, klAt, NOW } from "./support/booking";
 import { createUser, resetDb } from "./support/db";
 
@@ -53,6 +54,14 @@ async function report(user: Actor, reservationId: number, at = "10:05") {
   const r = await submitReport(user, { reservationId: String(reservationId), description: "A red car is in my slot" }, [JPEG], klAt(at));
   if (!r.ok) throw new Error(r.error);
   return r.data;
+}
+
+/** An administrator approves the compensation created for a report. */
+async function approveCompensation(reportId: number, at: Date) {
+  const c = await db.compensation.findUniqueOrThrow({ where: { reportId } });
+  const out = await decideCompensation(await createUser("admin"), { compensationId: String(c.id), decision: "approve" }, at);
+  if (!out.ok) throw new Error(out.error);
+  return out.data;
 }
 
 const approve = (reportId: number, offenderPlate: string, extra: Record<string, unknown> = {}) => ({
@@ -168,7 +177,7 @@ describe("decideReport", () => {
     const decided = await decideReport(security, approve(reportId, "bad 123"), klAt("10:20"));
     expect(decided).toEqual({
       ok: true,
-      data: { status: "approved", penalty: { reason: "wrong_slot", amountSen: 5000, registered: true }, compensationSen: 1000 },
+      data: { status: "approved", penalty: { reason: "wrong_slot", amountSen: 5000, registered: true }, compensationPendingSen: 600 },
     });
 
     const rep = await db.violationReport.findUniqueOrThrow({ where: { id: reportId } });
@@ -183,10 +192,14 @@ describe("decideReport", () => {
     });
     expect(rep.reviewStartedAt?.toISOString()).toBe(klAt("10:10").toISOString());
 
+    // Compensation waits for an administrator: no credit until then.
+    expect(await db.compensation.findUniqueOrThrow({ where: { reportId } })).toMatchObject({ status: "pending", amountSen: 600 });
+    expect(await balanceOf(a.user.id)).toBe(4700);
+    await approveCompensation(reportId, klAt("10:30"));
     const comp = await db.creditEntry.findFirstOrThrow({ where: { userId: a.user.id, kind: "compensation" } });
-    expect(comp.amountSen).toBe(1000);
-    expect(comp.expiresAt?.toISOString()).toBe(new Date("2027-12-01T10:20:00+08:00").toISOString());
-    expect(await balanceOf(a.user.id)).toBe(4700 + 1000);
+    expect(comp.amountSen).toBe(600); // 2 hours at RM 3.00
+    expect(comp.expiresAt?.toISOString()).toBe(new Date("2027-12-01T10:30:00+08:00").toISOString());
+    expect(await balanceOf(a.user.id)).toBe(4700 + 600);
 
     // The offender is blocked from booking until the penalty is paid at the office.
     expect(await createReservation(offender.user, booking(carpark.id, offender.vehicle.id, "14:00", 60), NOW)).toEqual({
@@ -211,7 +224,7 @@ describe("decideReport", () => {
     const { reportId } = await report(a.user, a.res.id);
     const security = await createUser("security");
     const decided = await decideReport(security, approve(reportId, "NOBODY1"), klAt("10:20"));
-    expect(decided).toMatchObject({ ok: true, data: { penalty: { reason: "wrong_slot", registered: false }, compensationSen: 1000 } });
+    expect(decided).toMatchObject({ ok: true, data: { penalty: { reason: "wrong_slot", registered: false }, compensationPendingSen: 600 } });
     expect(await db.penalty.findFirstOrThrow({ where: { plateNumber: "NOBODY1" } })).toMatchObject({ userId: null, settledAt: null });
   });
 
@@ -270,7 +283,7 @@ describe("decideReport", () => {
       { reportId: String(reportId), decision: "reject", vehicleOnSite: false, photosClear: false, reason: "Photos do not show a plate" },
       klAt("10:30"),
     );
-    expect(out).toEqual({ ok: true, data: { status: "rejected", penalty: null, compensationSen: 0 } });
+    expect(out).toEqual({ ok: true, data: { status: "rejected", penalty: null, compensationPendingSen: 0 } });
     expect(await db.penalty.count()).toBe(0);
     expect(await balanceOf(a.user.id)).toBe(4700);
     expect(await getMyReport(a.user, a.res.id)).toMatchObject({ status: "rejected", decisionReason: "Photos do not show a plate" });
@@ -278,16 +291,17 @@ describe("decideReport", () => {
 
   it("uses the configured penalty and compensation amounts", async () => {
     const admin = await createUser("admin");
-    const saved = await updateSettings(admin, { ...DEFAULT_SETTINGS, wrongSlotPenaltySen: 8000, compensationSen: 2500, compensationExpiryMonths: 6 });
+    const saved = await updateSettings(admin, { ...DEFAULT_SETTINGS, wrongSlotPenaltySen: 8000, compensationHours: 5, compensationExpiryMonths: 6 });
     if (!saved.ok) throw new Error(saved.error);
     const { carpark } = await bookingCarpark();
     const a = await checkedIn(carpark.id, "AAA1");
     const { reportId } = await report(a.user, a.res.id);
     const security = await createUser("security");
     await decideReport(security, approve(reportId, "BAD1"), klAt("10:20"));
+    await approveCompensation(reportId, klAt("10:20"));
     expect((await db.penalty.findFirstOrThrow()).amountSen).toBe(8000);
     const comp = await db.creditEntry.findFirstOrThrow({ where: { kind: "compensation" } });
-    expect(comp.amountSen).toBe(2500);
+    expect(comp.amountSen).toBe(1500); // 5 hours at RM 3.00
     expect(comp.expiresAt?.toISOString()).toBe(new Date("2027-06-01T10:20:00+08:00").toISOString());
   });
 });
@@ -316,17 +330,18 @@ describe("compensation expiry", () => {
     const a = await checkedIn(carpark.id, "AAA1"); // 4700 left
     const { reportId } = await report(a.user, a.res.id);
     const security = await createUser("security");
-    await decideReport(security, approve(reportId, "BAD1"), klAt("10:20")); // +1000, expires 1 Dec 2027 10:20
+    await decideReport(security, approve(reportId, "BAD1"), klAt("10:20"));
+    await approveCompensation(reportId, klAt("10:20")); // +600 (2 h at RM 3.00), expires 1 Dec 2027 10:20
     // Spending takes the soonest-expiring credit first, so this comes out of the compensation.
     await db.creditEntry.create({ data: { userId: a.user.id, amountSen: -400, kind: "booking_charge", note: "test spend" } });
 
     const expiry = new Date("2027-12-01T10:20:00+08:00");
     expect(await expireCompensation(new Date(expiry.getTime() - 1))).toBe(0);
     expect(await runTimedRules(expiry)).toMatchObject({ compensationExpired: 1 });
-    // 1000 compensation, 400 spent from it first: 600 expires.
+    // 600 compensation, 400 spent from it first: 200 expires.
     const entry = await db.creditEntry.findFirstOrThrow({ where: { userId: a.user.id, kind: "compensation_expiry" } });
-    expect(entry.amountSen).toBe(-600);
-    expect(await balanceOf(a.user.id)).toBe(4700 + 1000 - 400 - 600);
+    expect(entry.amountSen).toBe(-200);
+    expect(await balanceOf(a.user.id)).toBe(4700 + 600 - 400 - 200);
     expect(await expireCompensation(new Date(expiry.getTime() + 60_000))).toBe(0);
   });
 });
@@ -340,7 +355,7 @@ describe("report reads and photo access", () => {
     await decideReport(security, approve(reportId, "BAD1"), klAt("10:20"));
 
     const mine = await getMyReport(a.user, a.res.id);
-    expect(mine).toMatchObject({ status: "approved", compensationSen: 1000, photoIds: [expect.any(Number)] });
+    expect(mine).toMatchObject({ status: "approved", compensation: { status: "pending", amountSen: 600 }, photoIds: [expect.any(Number)] });
     expect(mine).not.toHaveProperty("investigationNotes");
     const photoId = mine!.photoIds[0]!;
 

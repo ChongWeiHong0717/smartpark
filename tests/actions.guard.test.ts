@@ -49,6 +49,8 @@ import {
   startReviewAction,
 } from "@/app/security/actions";
 import { GET as getPhoto } from "@/app/violations/photos/[id]/route";
+import { markAllReadAction } from "@/app/notifications/actions";
+import { decideCompensationAction } from "@/app/admin/compensation/actions";
 import { createReservation, checkIn } from "@/services/reservations";
 import { submitReport } from "@/services/violations";
 import { booking, bookingCarpark, customerWithCredit, klAt, NOW } from "./support/booking";
@@ -352,6 +354,34 @@ describe("violation report actions and photos", () => {
       form({ reportId: String(reportId), decision: "approve", offenderPlate: "BAD1", reason: "Found", vehicleOnSite: "on" }),
     );
     expect(good).toMatchObject({ ok: true, message: expect.stringContaining("unregistered plate") });
+  });
+});
+
+describe("compensation action", () => {
+  const fd = () => form({ compensationId: "1", decision: "approve" });
+
+  it("is admin-only", async () => {
+    await expect(decideCompensationAction(undefined, fd())).rejects.toMatchObject({ to: "/login" });
+    await signInAs("security");
+    await expect(decideCompensationAction(undefined, fd())).rejects.toThrow(AuthorizationError);
+    jar.clear();
+    await signInAs("customer");
+    await expect(decideCompensationAction(undefined, fd())).rejects.toThrow(AuthorizationError);
+    jar.clear();
+    await signInAs("admin");
+    expect(await decideCompensationAction(undefined, fd())).toEqual({ message: "Compensation not found." });
+  });
+});
+
+describe("notification actions", () => {
+  it("need a session and only touch the signed-in user's notifications", async () => {
+    await expect(markAllReadAction(undefined, form({}))).rejects.toMatchObject({ to: "/login" });
+    const other = await createUser("customer");
+    await db.notification.create({ data: { userId: other.id, title: "t", body: "b" } });
+    const me = await signInAs("customer");
+    await db.notification.create({ data: { userId: me.id, title: "t", body: "b" } });
+    expect(await markAllReadAction(undefined, form({}))).toMatchObject({ ok: true, message: "1 notification marked as read." });
+    expect(await db.notification.count({ where: { userId: other.id, readAt: null } })).toBe(1);
   });
 });
 

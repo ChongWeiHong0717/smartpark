@@ -14,6 +14,7 @@ import {
   type Point,
   type SlotDraft,
 } from "@/lib/map/types";
+import type { SlotStatus } from "@/lib/booking/occupancy";
 
 const COLORS = {
   ground: "#f1f5f9",
@@ -172,20 +173,30 @@ function CellShape({ cell, neighbours }: { cell: Cell; neighbours: Set<string> }
   );
 }
 
+/** Live status tints (fill, line). Unavailable slots keep their hatching. */
+const STATUS_COLORS: Record<Exclude<SlotStatus, "unavailable">, [string, string]> = {
+  available: ["#dcfce7", "#166534"],
+  reserved: ["#fed7aa", "#c2410c"],
+  occupied: ["#fecaca", "#b91c1c"],
+};
+
 function SlotShape({
   slot,
   idPrefix,
   unreachable,
   selected = false,
+  status,
 }: {
   slot: SlotDraft;
   idPrefix: string;
   unreachable: boolean;
   selected?: boolean;
+  status?: SlotStatus;
 }) {
   const { x, y, facing } = slot;
-  const fill = slot.isUnavailable ? `url(#${idPrefix}-hatch)` : slot.isBuffer ? COLORS.buffer : COLORS.slot;
-  const line = slot.isUnavailable ? COLORS.unavailableLine : slot.isBuffer ? COLORS.bufferLine : COLORS.slotLine;
+  const tint = status && status !== "unavailable" && !slot.isUnavailable ? STATUS_COLORS[status] : null;
+  const fill = slot.isUnavailable ? `url(#${idPrefix}-hatch)` : tint ? tint[0] : slot.isBuffer ? COLORS.buffer : COLORS.slot;
+  const line = slot.isUnavailable ? COLORS.unavailableLine : tint ? tint[1] : slot.isBuffer ? COLORS.bufferLine : COLORS.slotLine;
   // Bay lines on every side except the one that opens to the road.
   const sides: Record<Dir, [number, number, number, number]> = {
     N: [x, y, x + 1, y],
@@ -213,9 +224,16 @@ function SlotShape({
           />
         );
       })}
+      {status === "occupied" ? (
+        // A small car above the label.
+        <g pointerEvents="none" fill={line}>
+          <rect x={x + 0.3} y={y + 0.14} width={0.4} height={0.16} rx={0.05} />
+          <rect x={x + 0.38} y={y + 0.08} width={0.24} height={0.1} rx={0.04} />
+        </g>
+      ) : null}
       <text
         x={x + 0.5}
-        y={y + 0.5}
+        y={status === "occupied" ? y + 0.6 : y + 0.5}
         fontSize={fontSize}
         fontWeight={600}
         fill={line}
@@ -273,11 +291,13 @@ export function LayoutLayers({
   idPrefix,
   unreachableKeys,
   selectedKey,
+  slotStatus,
 }: {
   layout: Layout;
   idPrefix: string;
   unreachableKeys?: Set<string>;
   selectedKey?: string | null;
+  slotStatus?: Record<string, SlotStatus>;
 }) {
   const drivable = new Set(layout.cells.filter((c) => isDrivable(c.kind)).map(pointKey));
   return (
@@ -292,6 +312,7 @@ export function LayoutLayers({
           idPrefix={idPrefix}
           unreachable={unreachableKeys?.has(s.key) ?? false}
           selected={s.key === selectedKey}
+          status={slotStatus?.[s.key]}
         />
       ))}
     </g>
@@ -308,7 +329,10 @@ export function CarparkMapSvg({
   selectedKey,
   onSlotSelect,
   slotLabel,
+  slotStatus,
 }: {
+  /** Live status per slot key; colours the slots when given. */
+  slotStatus?: Record<string, SlotStatus>;
   layout: Layout;
   title: string;
   idPrefix?: string;
@@ -329,7 +353,7 @@ export function CarparkMapSvg({
     >
       <MapDefs idPrefix={idPrefix} />
       <rect width={layout.width} height={layout.height} fill={COLORS.ground} />
-      <LayoutLayers layout={layout} idPrefix={idPrefix} selectedKey={selectedKey} />
+      <LayoutLayers layout={layout} idPrefix={idPrefix} selectedKey={selectedKey} slotStatus={slotStatus} />
       {walkPath ? <WalkLayer path={walkPath} /> : null}
       {route ? <RouteLayer route={route} idPrefix={idPrefix} /> : null}
       {onSlotSelect
@@ -360,13 +384,27 @@ export function CarparkMapSvg({
   );
 }
 
-export function MapLegend({ showRoute = false, showWalk = false }: { showRoute?: boolean; showWalk?: boolean } = {}) {
+export function MapLegend({
+  showRoute = false,
+  showWalk = false,
+  showStatus = false,
+}: { showRoute?: boolean; showWalk?: boolean; showStatus?: boolean } = {}) {
+  const slotItems: [string, ReactNode][] = showStatus
+    ? [
+        ["Free now", <span key="sa" className="inline-block h-3 w-3 rounded-sm border border-green-800 bg-green-100" />],
+        ["Reserved", <span key="sr" className="inline-block h-3 w-3 rounded-sm border border-orange-700 bg-orange-200" />],
+        ["Occupied", <span key="so" className="inline-block h-3 w-3 rounded-sm border border-red-700 bg-red-200" />],
+        ["Buffer slot (dashed)", <span key="b" className="inline-block h-3 w-3 rounded-sm border border-dashed border-slate-600" />],
+      ]
+    : [
+        ["Slot", <span key="s" className="inline-block h-3 w-3 rounded-sm border border-blue-900 bg-blue-100" />],
+        ["Buffer slot", <span key="b" className="inline-block h-3 w-3 rounded-sm border border-dashed border-amber-700 bg-amber-100" />],
+      ];
   const items: [string, ReactNode][] = [
     ["Entry gate (boom gate)", <span key="e" className="inline-block h-3 w-3 rounded-sm bg-green-600" />],
     ["Exit gate", <span key="x" className="inline-block h-3 w-3 rounded-sm bg-red-600" />],
     ["Road", <span key="r" className="inline-block h-3 w-3 rounded-sm bg-slate-600" />],
-    ["Slot", <span key="s" className="inline-block h-3 w-3 rounded-sm border border-blue-900 bg-blue-100" />],
-    ["Buffer slot", <span key="b" className="inline-block h-3 w-3 rounded-sm border border-dashed border-amber-700 bg-amber-100" />],
+    ...slotItems,
     ["Unavailable", <span key="u" className="inline-block h-3 w-3 rounded-sm border border-slate-500 bg-slate-300" />],
     ["Obstacle", <span key="o" className="inline-block h-3 w-3 rounded-sm bg-slate-800" />],
     ["Mall entrance", <span key="m" className="inline-block h-3 w-3 rounded bg-violet-600" />],

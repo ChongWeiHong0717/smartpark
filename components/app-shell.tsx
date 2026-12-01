@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
 import type { SessionUser } from "@/lib/auth/session";
 import type { Role } from "@/lib/roles";
+import { unreadCount } from "@/services/notifications";
 import { SimClockBar } from "./sim-clock-bar";
 
 const NAV: Record<Role, { href: string; label: string }[]> = {
@@ -27,10 +28,29 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/admin/reservations", label: "Reservations" },
     { href: "/admin/transactions", label: "Transactions" },
     { href: "/security/reports", label: "Reports" },
+    { href: "/admin/compensation", label: "Compensation" },
     { href: "/admin/blocked", label: "Blocked" },
     { href: "/admin/settings", label: "Settings" },
   ],
 };
+
+function NotificationsLinkView({ count }: { count: number }) {
+  return (
+    <Link href="/notifications" className="flex items-center gap-1 py-1 text-slate-600 hover:text-blue-700">
+      Notifications
+      {count > 0 ? (
+        <span className="rounded-full bg-red-600 px-1.5 text-xs font-semibold text-white" aria-label={`${count} unread`}>
+          {count}
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+/** Notifications link with the unread count, loaded separately so the shell never waits on it. */
+async function NotificationsLink({ user }: { user: SessionUser }) {
+  return <NotificationsLinkView count={await unreadCount(user)} />;
+}
 
 const ROLE_LABEL: Record<Role, string> = { customer: "Customer", security: "Security", admin: "Administrator" };
 
@@ -74,6 +94,9 @@ export function AppShell({
               {item.label}
             </Link>
           ))}
+          <Suspense fallback={<NotificationsLinkView count={0} />}>
+            <NotificationsLink user={user} />
+          </Suspense>
         </nav>
       </header>
       <main className={`mx-auto flex w-full ${width} flex-col gap-6 p-4`}>

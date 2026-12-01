@@ -189,8 +189,16 @@ async function Reservation({
                 {report.decidedAt ? ` (${formatKL(report.decidedAt)})` : ""}
               </p>
             ) : null}
-            {report.compensationSen > 0 ? (
-              <Alert tone="success">{formatRM(report.compensationSen)} compensation was added to your credits.</Alert>
+            {report.compensation?.status === "approved" ? (
+              <Alert tone="success">{formatRM(report.compensation.amountSen)} compensation was added to your credits.</Alert>
+            ) : report.compensation?.status === "pending" ? (
+              <p className="rounded-lg bg-blue-50 px-3 py-2 text-blue-900">
+                Compensation of {formatRM(report.compensation.amountSen)} is waiting for an administrator&apos;s approval.
+              </p>
+            ) : report.compensation?.status === "declined" ? (
+              <p className="text-slate-700">
+                Compensation was declined{report.compensation.declineReason ? `: ${report.compensation.declineReason}` : "."}
+              </p>
             ) : null}
             <PhotoGrid photoIds={report.photoIds} label={`Report on slot ${report.slotLabel}`} />
           </div>

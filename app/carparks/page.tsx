@@ -29,7 +29,7 @@ async function Carparks() {
         </Card>
       ) : (
         <>
-          <p className="-mt-2 text-sm text-slate-600">Choose a carpark to see its layout.</p>
+          <p className="-mt-2 text-sm text-slate-600">Choose a carpark to see its live layout.</p>
           <ul className="flex flex-col gap-3">
             {carparks.map((c) => (
               <li key={c.id}>
@@ -42,8 +42,8 @@ async function Carparks() {
                     <p className="text-sm text-slate-600">{formatRM(c.hourlyRateSen)} per hour</p>
                   </div>
                   <p className="text-right text-sm text-slate-600">
-                    <span className="block text-lg font-semibold text-slate-900">{c.assignableCount}</span>
-                    bookable slots
+                    <span className="block text-lg font-semibold text-green-700">{c.freeNowCount}</span>
+                    free now, of {c.assignableCount} bookable
                   </p>
                 </Link>
               </li>

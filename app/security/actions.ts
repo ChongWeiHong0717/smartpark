@@ -30,7 +30,7 @@ export async function decideReportAction(_prev: FormState, formData: FormData): 
   });
   if (!result.ok) return result.field ? { errors: { [result.field]: [result.error] } } : { message: result.error };
   refresh();
-  const { status, penalty, compensationSen } = result.data;
+  const { status, penalty, compensationPendingSen } = result.data;
   if (status === "rejected") return { ok: true, message: "Report rejected." };
   const parts = ["Report approved."];
   if (penalty) {
@@ -38,7 +38,9 @@ export async function decideReportAction(_prev: FormState, formData: FormData): 
       `${PENALTY_REASON_LABEL[penalty.reason]} fine of ${formatRM(penalty.amountSen)} recorded${penalty.registered ? "; the customer is blocked until it is paid" : " against an unregistered plate"}.`,
     );
   }
-  if (compensationSen > 0) parts.push(`${formatRM(compensationSen)} compensation credited to the reporter.`);
+  if (compensationPendingSen > 0) {
+    parts.push(`${formatRM(compensationPendingSen)} compensation for the reporter is waiting for an administrator's approval.`);
+  }
   return { ok: true, message: parts.join(" ") };
 }
 

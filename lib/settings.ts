@@ -101,13 +101,13 @@ export const SETTING_DEFS = {
     max: 100_000,
     default: 5000,
   },
-  compensationSen: {
+  compensationHours: {
     label: "Report compensation",
-    help: "Credit given to the reporter when a violation report is approved.",
-    unit: "sen",
+    help: "When a violation report is approved, the reporter gets this many hours at their booking's hourly rate as credit. 0 turns it off.",
+    unit: "hours",
     min: 0,
-    max: 100_000,
-    default: 1000,
+    max: 24,
+    default: 2,
   },
   compensationExpiryMonths: {
     label: "Compensation expiry",

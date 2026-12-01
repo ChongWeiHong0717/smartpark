@@ -17,7 +17,7 @@ The project aims to make parking more convenient, reduce search time and resolve
 | Route guidance | Every assignable slot has a valid route from the entrance |
 | Occupied-slot recovery | The customer is offered a replacement slot in the same session, if one is free |
 | Violation reporting and verification | Every report records photo evidence, a decision and the deciding officer |
-| Penalty and compensation | Every approved report creates a penalty record and a credit transaction |
+| Penalty and compensation | Every approved report creates a penalty record and a compensation that, once approved by an administrator, becomes a credit transaction |
 
 ## User roles
 
@@ -48,7 +48,7 @@ Seven modules cover the full cycle from booking to dispute resolution.
 ### C. Parking slot management
 
 - Create slots with unique identifiers and mark selected slots as buffer slots.
-- Track each slot as available, reserved, occupied or unavailable.
+- Track each slot as available, reserved, occupied or unavailable, and show it live on the carpark map (plates and bookings visible to security and administrators only).
 - Derive occupancy from check-ins, check-outs and violation reports.
 
 ### D. Map and navigation
@@ -72,8 +72,8 @@ Seven modules cover the full cycle from booking to dispute resolution.
 - The fee is the carpark's hourly rate for every started hour of the chosen duration.
 - Keep an append-only ledger of top-ups, booking charges, refunds, overstay charges and compensation. Balances are calculated from it.
 - Overstay is charged at check-out at an administrator-configured higher rate per started hour, taken from credits. Any part the credits do not cover is recorded as an outstanding charge. The customer pays it by card at the exit gate (simulated) or at the security office, where security records it. New bookings are blocked until it is paid. The balance never goes below zero.
-- Record an administrator-configured penalty against the offending plate. For unregistered vehicles, the record is kept and collection is out of scope.
-- On approval, award the configured credit amount automatically, whether or not the penalty is collected.
+- Record an administrator-configured penalty against the offending plate. A registered customer with an unpaid penalty cannot check out or make new bookings until they pay it online (simulated card) or at the security office. For unregistered vehicles, the record is kept and collection is out of scope.
+- On approval, create compensation for the reporter, whether or not the penalty is collected: an administrator-configured number of hours (default 2) at the reported booking's hourly rate. An administrator must approve it before the credit is added, so reports made for fun earn nothing; declining needs a reason. The reporter is notified in the app at each step.
 - Credits cannot be withdrawn. Topped-up and refunded credits never expire; compensation credits expire after a configurable period (default 12 months).
 
 ### G. Administration
@@ -98,11 +98,11 @@ Every reservation has one status, and the timing values below are proposed defau
 | --- | --- |
 | Booking step | Start times and durations move in 15-minute steps |
 | Fee | Hourly rate for every started hour |
-| Early check-in | Up to 15 minutes before the start time, if the slot is free |
+| Early check-in | Up to 15 minutes before the start time. Check-in stands for the plate scanner at the entrance, so it does not depend on the slot being free; an occupied slot is handled by a report |
 | Grace period | No check-in within 15 minutes after the start marks a no-show, releases the slot and gives no refund |
 | Cancellation | Full refund as credits up to 1 hour before the start; no cancellation after that |
 | Gap between bookings | 15 minutes on the same slot |
-| Overstay | No check-out by the end time flags the booking and keeps the slot occupied. At check-out, every started hour past the end is charged at 200% of the hourly rate from credits; any shortfall is paid at the exit gate or security office |
+| Overstay | No check-out by the end time flags the booking and keeps the slot occupied. At check-out, every started hour past the end is charged at 200% of the hourly rate from credits; any shortfall is paid at the exit gate or security office. A flat overstay penalty (default RM 50) is also recorded when the overstay is flagged; until it is paid, check-out and new bookings are blocked |
 | Early check-out | Releases the slot, with no refund |
 
 An overstay is a flag on a checked-in booking, not a separate status. It ends when the customer checks out or security confirms the vehicle has left.
@@ -125,7 +125,7 @@ The customer's parking is resolved first, and the violation case follows separat
 2. System immediately moves the booking to a free slot at no charge, using buffer slots first, and shows the new route.
 3. If no slot is free, the booking is cancelled and the fee refunded as credits.
 4. Security investigates and approves or rejects the report.
-5. Approval records the penalty, awards credits and resolves the case. Rejection closes it with a reason.
+5. Approval records the penalty, resolves the case and sends the reporter's compensation to an administrator, who approves it (credits are added) or declines it with a reason. Rejection closes the case with a reason.
 
 Report statuses are Submitted, Under review, Approved and Rejected. A refund for having no free slot does not depend on the report decision.
 
@@ -145,7 +145,7 @@ The stack is Next.js with TypeScript, Prisma ORM 7 and a MariaDB database (XAMPP
 
 - The carpark map is drawn from stored slot and node coordinates.
 - Routes use Dijkstra's algorithm on a directed graph, so one-way lanes are respected.
-- Slot assignment ranks free slots by that route distance.
+- Slot assignment ranks free slots by walking distance to the nearest mall entrance, lift or escalator, then by that route distance.
 - Timed rules such as no-shows, overstay flags and credit expiry run as scheduled jobs. Credit expiry arrives with compensation credits, the only credits that expire.
 - For testing and demonstration, a simulated clock (development only) can shift the app's time.
 
@@ -157,7 +157,7 @@ Excluded from the initial version:
 
 - Physical parking sensors and ESP32 or other microcontroller integration.
 - Automatic gate control and number plate recognition.
-- Physical payment machines, real payment processing (top-ups and gate card payments are simulated) and penalty collection.
+- Physical payment machines and real payment processing (top-ups, gate card payments and penalty payments are simulated), and collecting penalties from unregistered vehicles.
 - Hardware-based real-time occupancy detection.
 - Indoor positioning and live navigation.
 
@@ -167,4 +167,4 @@ Occupancy relies on system records and user reports, so it can differ from the p
 
 ## Expected outcome
 
-A working web application that demonstrates credit top-ups, booking paid from credits, automatic assignment, route guidance, check-in and check-out, slot reassignment, violation verification, penalty records and credit compensation.
+A working web application that demonstrates credit top-ups, booking paid from credits, automatic assignment, route guidance, check-in and check-out, live slot status, slot reassignment, violation verification, penalty records and payment, credit compensation and in-app notifications.

@@ -4,6 +4,7 @@ import { assertRole, type Actor } from "@/lib/roles";
 import { fail, isUniqueViolation, ok, type ServiceResult } from "@/lib/result";
 import { idSchema } from "@/lib/validation/auth";
 import { carparkDetailsSchema } from "@/lib/validation/map";
+import { freeNowByCarpark } from "@/services/occupancy";
 
 export const NAME_TAKEN = "Another carpark already has this name.";
 export const CARPARK_NOT_FOUND = "Carpark not found.";
@@ -19,6 +20,8 @@ export type CarparkSummary = {
   unreachableCount: number;
   /** Slots that booking could assign: reachable, not buffer, not unavailable. */
   assignableCount: number;
+  /** Assignable slots with no car, booking or open report on them right now. */
+  freeNowCount: number;
 };
 
 export type CarparkDetails = { id: number; name: string; hourlyRateSen: number };
@@ -28,13 +31,18 @@ export type CarparkDetailsInput = { name: unknown; hourlyRate: unknown };
 
 const select = { id: true, name: true, hourlyRateSen: true } as const;
 
-export async function listCarparks(actor: Actor): Promise<CarparkSummary[]> {
+export async function listCarparks(actor: Actor, now?: Date): Promise<CarparkSummary[]> {
   assertRole(actor, "customer", "security", "admin");
   const carparks = await db.carpark.findMany({
     orderBy: { name: "asc" },
     include: { slots: { select: { isBuffer: true, isUnavailable: true, routeDistance: true } } },
   });
+  const freeNow = await freeNowByCarpark(
+    carparks.map((c) => c.id),
+    now,
+  );
   return carparks.map((c) => ({
+    freeNowCount: freeNow.get(c.id) ?? 0,
     id: c.id,
     name: c.name,
     hourlyRateSen: c.hourlyRateSen,

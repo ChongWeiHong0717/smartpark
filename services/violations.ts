@@ -3,19 +3,18 @@ import { randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import * as z from "zod";
-import type { PenaltyReason, ReportOutcome, ViolationStatus } from "@/generated/prisma/client";
-import { addMonths } from "@/lib/credits/expiry";
+import type { CompensationStatus, PenaltyReason, ReportOutcome, ViolationStatus } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { formatRM } from "@/lib/money";
 import { isValidPlate, normalizePlate } from "@/lib/plates";
 import { fail, isUniqueViolation, ok, type ServiceResult } from "@/lib/result";
 import { assertRole, type Actor } from "@/lib/roles";
-import { formatKL } from "@/lib/time";
 import { idSchema } from "@/lib/validation/auth";
 import { checkPhotos, isSafePhotoName, photoDir, type PhotoUpload } from "@/lib/violations/photos";
 import { canApprove, canReportTransition, OPEN_REPORT_STATUSES, VIOLATION_STATUSES } from "@/lib/violations/status";
 import { appNow } from "@/services/clock";
-import { addEntry, lockUser } from "@/services/credits";
+import { lockUser } from "@/services/credits";
+import { notify } from "@/services/notifications";
 import { ensureOverstayPenalty } from "@/services/penalties";
 import { lockReservation, relocateFromOccupiedSlot, RESERVATION_NOT_FOUND, TX_OPTIONS } from "@/services/reservations";
 import { getSettings } from "@/services/settings";
@@ -162,7 +161,8 @@ const decisionSchema = z.object({
 export type DecisionResult = {
   status: "approved" | "rejected";
   penalty: { reason: PenaltyReason; amountSen: number; registered: boolean } | null;
-  compensationSen: number;
+  /** Compensation created for the reporter, waiting for an administrator's approval (0 when none). */
+  compensationPendingSen: number;
 };
 
 /** Finds who the offending plate belongs to: the car parked under it now, else its only registered owner. */
@@ -221,7 +221,7 @@ export async function decideReport(actor: Actor, input: unknown, nowArg?: Date):
     if (!canReportTransition(r.status, to)) return fail(REPORT_DECIDED);
 
     let penalty: DecisionResult["penalty"] = null;
-    let compensationSen = 0;
+    let compensationPendingSen = 0;
     if (to === "approved") {
       const parked = offender.parkedReservationId ? await lockReservation(tx, offender.parkedReservationId) : null;
       const overstaying =
@@ -250,21 +250,50 @@ export async function decideReport(actor: Actor, input: unknown, nowArg?: Date):
           },
         });
         penalty = { reason: "wrong_slot", amountSen: settings.wrongSlotPenaltySen, registered: offender.userId !== null };
+        if (offender.userId) {
+          await notify(tx, offender.userId, {
+            title: "Fine recorded",
+            body: `A ${formatRM(settings.wrongSlotPenaltySen)} fine was recorded for ${plate}: the car was parked in another customer's slot (${r.slotLabel}). Check-out and new bookings are blocked until it is paid.`,
+            link: "/customer/penalties",
+          });
+        }
       }
 
-      if (settings.compensationSen > 0) {
-        const expiresAt = addMonths(now, settings.compensationExpiryMonths);
-        await addEntry(tx, {
-          userId: r.reporterId,
-          amountSen: settings.compensationSen,
-          kind: "compensation",
-          note: `Compensation for report #${r.id} (expires ${formatKL(expiresAt)})`,
-          reservationId: r.reservationId,
-          createdById: actor.id,
-          expiresAt,
+      // Compensation: the configured hours at the reporter's booking rate. It waits for an
+      // administrator's approval (services/compensation.ts) before any credit is added.
+      const reporterBooking = await tx.reservation.findUniqueOrThrow({
+        where: { id: r.reservationId },
+        select: { hourlyRateSen: true },
+      });
+      const amount = settings.compensationHours * reporterBooking.hourlyRateSen;
+      if (amount > 0) {
+        await tx.compensation.create({
+          data: {
+            reportId: r.id,
+            userId: r.reporterId,
+            hours: settings.compensationHours,
+            hourlyRateSen: reporterBooking.hourlyRateSen,
+            amountSen: amount,
+            status: "pending",
+            createdAt: now,
+          },
         });
-        compensationSen = settings.compensationSen;
+        compensationPendingSen = amount;
       }
+      await notify(tx, r.reporterId, {
+        title: "Report approved",
+        body:
+          amount > 0
+            ? `Your report on slot ${r.slotLabel} was approved. Compensation of ${formatRM(amount)} is waiting for an administrator's approval; we will let you know.`
+            : `Your report on slot ${r.slotLabel} was approved.`,
+        link: `/customer/reservations/${r.reservationId}`,
+      });
+    } else {
+      await notify(tx, r.reporterId, {
+        title: "Report rejected",
+        body: `Your report on slot ${r.slotLabel} was rejected: ${d.reason}`,
+        link: `/customer/reservations/${r.reservationId}`,
+      });
     }
 
     const { count } = await tx.violationReport.updateMany({
@@ -282,7 +311,7 @@ export async function decideReport(actor: Actor, input: unknown, nowArg?: Date):
       },
     });
     if (count !== 1) throw new Error(`Report ${r.id} changed during the decision.`);
-    return ok({ status: to, penalty, compensationSen });
+    return ok({ status: to, penalty, compensationPendingSen });
   }, TX_OPTIONS);
 }
 
@@ -299,7 +328,7 @@ export type MyReport = {
   decidedAt: Date | null;
   decisionReason: string | null;
   photoIds: number[];
-  compensationSen: number;
+  compensation: { status: CompensationStatus; amountSen: number; declineReason: string | null } | null;
 };
 
 /** The customer's report on one of their bookings, without security's internal notes. */
@@ -321,16 +350,23 @@ export async function getMyReport(actor: Actor, reservationId: unknown): Promise
       decisionReason: true,
       reservationId: true,
       photos: { orderBy: { id: "asc" }, select: { id: true } },
+      compensation: { select: { status: true, amountSen: true, declineReason: true } },
     },
   });
   if (!r) return null;
-  const comp = await db.creditEntry.aggregate({
-    where: { userId: actor.id, reservationId: r.reservationId, kind: "compensation" },
-    _sum: { amountSen: true },
-  });
-  const { photos, reservationId: _rid, ...rest } = r;
+  let compensation = r.compensation;
+  if (!compensation) {
+    // Reports approved before compensation needed an administrator's approval were credited directly.
+    const paid = await db.creditEntry.aggregate({
+      where: { userId: actor.id, reservationId: r.reservationId, kind: "compensation" },
+      _sum: { amountSen: true },
+    });
+    if (paid._sum.amountSen) compensation = { status: "approved", amountSen: paid._sum.amountSen, declineReason: null };
+  }
+  const { photos, reservationId: _rid, compensation: _c, ...rest } = r;
   void _rid;
-  return { ...rest, photoIds: photos.map((p) => p.id), compensationSen: comp._sum.amountSen ?? 0 };
+  void _c;
+  return { ...rest, photoIds: photos.map((p) => p.id), compensation };
 }
 
 export type StaffReportRow = {
@@ -421,6 +457,7 @@ export type StaffReportDetail = StaffReportRow & {
   investigationNotes: string | null;
   photos: { id: number; uploadedAt: Date }[];
   penalty: { id: number; reason: PenaltyReason; amountSen: number; settledAt: Date | null; registered: boolean } | null;
+  compensation: { id: number; status: CompensationStatus; amountSen: number; declineReason: string | null } | null;
   /** Cars checked in right now on the reported slot, to help identify the offender. */
   parkedOnSlot: { reservationId: number; plateNumber: string; endAt: Date }[];
 };
@@ -446,6 +483,7 @@ export async function getReportForStaff(actor: Actor, reportId: unknown): Promis
       reviewer: { select: { id: true, name: true } },
       photos: { orderBy: { id: "asc" }, select: { id: true, uploadedAt: true } },
       penalty: { select: { id: true, reason: true, amountSen: true, settledAt: true, userId: true } },
+      compensation: { select: { id: true, status: true, amountSen: true, declineReason: true } },
       reservation: { select: { plateNumber: true, startAt: true, endAt: true, status: true, carpark: { select: { name: true } } } },
     },
   });
@@ -475,6 +513,7 @@ export async function getReportForStaff(actor: Actor, reportId: unknown): Promis
     penalty: r.penalty
       ? { id: r.penalty.id, reason: r.penalty.reason, amountSen: r.penalty.amountSen, settledAt: r.penalty.settledAt, registered: r.penalty.userId !== null }
       : null,
+    compensation: r.compensation,
     parkedOnSlot: parked.map((p) => ({ reservationId: p.id, plateNumber: p.plateNumber, endAt: p.endAt })),
   };
 }

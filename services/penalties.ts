@@ -7,6 +7,7 @@ import { assertRole, type Actor } from "@/lib/roles";
 import type { Settings } from "@/lib/settings";
 import { idSchema } from "@/lib/validation/auth";
 import { appNow } from "@/services/clock";
+import { notify } from "@/services/notifications";
 
 type Tx = Prisma.TransactionClient;
 
@@ -51,6 +52,11 @@ export async function ensureOverstayPenalty(
       actorId: null,
       note: `Overstay penalty of ${formatRM(settings.overstayPenaltySen)} recorded`,
     },
+  });
+  await notify(tx, res.userId, {
+    title: "Overstay fine",
+    body: `Your booking for ${res.plateNumber} ran past its end time, so a ${formatRM(settings.overstayPenaltySen)} fine was recorded. Pay it to check out and make new bookings.`,
+    link: "/customer/penalties",
   });
   return { id: penalty.id, created: true };
 }
