@@ -17,9 +17,10 @@ import {
   OUTSTANDING_UNPAID,
   quoteReservation,
   RESERVATION_NOT_FOUND,
+  PENALTY_UNPAID,
   settleOutstanding,
-  SLOT_STILL_OCCUPIED,
 } from "@/services/reservations";
+import { payPenaltyOnline } from "@/services/penalties";
 import { booking, bookingCarpark, customerWithCredit, klAt, NOW } from "./support/booking";
 import { createUser, resetDb } from "./support/db";
 
@@ -176,7 +177,7 @@ describe("check-in and check-out", () => {
     expect((await checkIn(user, id, klAt("09:50"))).ok).toBe(false);
   });
 
-  it("refuses check-in while the previous car is still on the slot", async () => {
+  it("checks in at the entrance even while the previous car is still on the slot", async () => {
     const { carpark } = await bookingCarpark();
     const first = await customerWithCredit(5000, "AAA1");
     const second = await customerWithCredit(5000, "BBB2");
@@ -184,9 +185,8 @@ describe("check-in and check-out", () => {
     const b = await book(second.user, carpark.id, second.vehicle.id, "10:15", 60); // A-01 again, after the gap
     expect(b.slotLabel).toBe(a.slotLabel);
     await checkIn(first.user, a.id, klAt("09:00"));
-    expect(await checkIn(second.user, b.id, klAt("10:15"))).toEqual({ ok: false, error: SLOT_STILL_OCCUPIED });
-    await checkOut(first.user, a.id, klAt("10:16"));
-    expect((await checkIn(second.user, b.id, klAt("10:17"))).ok).toBe(true);
+    // Check-in stands for the plate scanner; the occupied slot is handled by a violation report.
+    expect(await checkIn(second.user, b.id, klAt("10:15"))).toEqual({ ok: true, data: null });
   });
 
   it("checks out on time with no extra charge", async () => {
@@ -202,12 +202,17 @@ describe("check-in and check-out", () => {
     expect(await balanceOf(user.id)).toBe(4700);
   });
 
-  it("charges overstay from credits at the overstay rate", async () => {
+  it("charges overstay from credits at the overstay rate, after the overstay penalty is paid", async () => {
     const { carpark } = await bookingCarpark();
     const { user, vehicle } = await customerWithCredit(5000);
     const { id } = await book(user, carpark.id, vehicle.id, "10:00", 60);
     await checkIn(user, id, klAt("10:00"));
-    // 11:00 end, left 12:10: two started hours at 200% of RM 3.00 = RM 12.00.
+    // Leaving late records the RM 50 overstay penalty, which must be paid before check-out.
+    expect(await checkOut(user, id, klAt("12:10"))).toEqual({ ok: false, error: PENALTY_UNPAID });
+    const penalty = await db.penalty.findFirstOrThrow({ where: { reservationId: id } });
+    expect(penalty).toMatchObject({ reason: "overstay", amountSen: 5000, userId: user.id, plateNumber: "WXY1234", settledAt: null });
+    expect(await payPenaltyOnline(user, penalty.id, klAt("12:10"))).toEqual({ ok: true, data: null });
+    // 11:00 end, left 12:10: two started hours at 200% of RM 3.00 = RM 12.00, from credits.
     expect(await checkOut(user, id, klAt("12:10"))).toEqual({
       ok: true,
       data: { overstayFeeSen: 1200, fromCreditsSen: 1200, outstandingSen: 0 },
@@ -221,6 +226,9 @@ describe("check-in and check-out", () => {
     const { user, vehicle } = await customerWithCredit(1000);
     const { id } = await book(user, carpark.id, vehicle.id, "10:00", 60); // 700 left
     await checkIn(user, id, klAt("10:00"));
+    await checkOut(user, id, klAt("12:10")); // refused: records the overstay penalty
+    const penalty = await db.penalty.findFirstOrThrow({ where: { reservationId: id } });
+    await payPenaltyOnline(user, penalty.id, klAt("12:10"));
     expect(await checkOut(user, id, klAt("12:10"))).toEqual({
       ok: true,
       data: { overstayFeeSen: 1200, fromCreditsSen: 700, outstandingSen: 500 },
@@ -258,7 +266,14 @@ describe("check-in and check-out", () => {
     await expect(settleOutstanding(user, id, "office")).rejects.toThrow(AuthorizationError);
     expect(await settleOutstanding(security, id, "office", klAt("11:40"))).toEqual({ ok: true, data: null });
     const events = await db.reservationEvent.findMany({ where: { reservationId: id }, orderBy: { id: "asc" } });
-    expect(events.map((e) => e.toStatus)).toEqual(["booked", "checked_in", "completed", "completed"]);
+    // booked, checked in, overstay penalty recorded, completed, payment recorded.
+    expect(events.map((e) => e.toStatus)).toEqual(["booked", "checked_in", "checked_in", "completed", "completed"]);
+    // Security closing the booking still records the penalty, which then blocks new bookings.
+    expect(await db.penalty.count({ where: { reservationId: id, reason: "overstay", settledAt: null } })).toBe(1);
+    expect(await createReservation(user, booking(carpark.id, vehicle.id, "14:00", 60), NOW)).toEqual({
+      ok: false,
+      error: PENALTY_UNPAID,
+    });
     expect(events.at(-1)).toMatchObject({ actorId: security.id, note: expect.stringContaining("security office") });
   });
 

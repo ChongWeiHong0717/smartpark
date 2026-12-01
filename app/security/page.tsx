@@ -5,8 +5,13 @@ import { Card, PageSkeleton } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
 import { formatRM } from "@/lib/money";
 import { formatDuration, formatKL, formatKLTime } from "@/lib/time";
+import Link from "next/link";
+import { PENALTY_REASON_LABEL } from "@/lib/violations/status";
+import { listUnpaidPenalties } from "@/services/penalties";
 import { listOverstays, listUnsettled } from "@/services/reservations";
-import { confirmLeftAction, paidAtOfficeAction } from "./actions";
+import { listOpenReports } from "@/services/violations";
+import { confirmLeftAction, paidAtOfficeAction, penaltyPaidAtOfficeAction } from "./actions";
+import { ReportList } from "./reports/report-list";
 
 export default function SecurityHomePage() {
   return (
@@ -18,10 +23,21 @@ export default function SecurityHomePage() {
 
 async function SecurityHome() {
   const user = await requirePageRole("security");
-  const [overstays, unsettled] = await Promise.all([listOverstays(user), listUnsettled(user)]);
+  const [overstays, unsettled, reports, fines] = await Promise.all([
+    listOverstays(user),
+    listUnsettled(user),
+    listOpenReports(user),
+    listUnpaidPenalties(user),
+  ]);
 
   return (
     <AppShell user={user} title="Security dashboard">
+      <Card title="Violation reports to review">
+        <ReportList reports={reports} empty="No open reports." />
+        <Link href="/security/reports" className="mt-3 inline-block font-medium text-blue-700 hover:underline">
+          All reports
+        </Link>
+      </Card>
       <Card title="Overstaying cars">
         {overstays.length === 0 ? (
           <p className="text-slate-600">No car is past its booking.</p>
@@ -81,8 +97,32 @@ async function SecurityHome() {
           </ul>
         )}
       </Card>
-      <Card title="Violation reports">
-        <p className="text-slate-600">Reports to review will appear here.</p>
+      <Card title="Unpaid fines">
+        {fines.length === 0 ? (
+          <p className="text-slate-600">No unpaid fines.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {fines.map((p) => (
+              <li key={p.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-medium text-slate-900">
+                    <span className="font-mono">{p.plateNumber}</span> · {formatRM(p.amountSen)}
+                  </p>
+                  <p className="text-sm text-slate-600">
+                    {PENALTY_REASON_LABEL[p.reason]} · {p.customer ? p.customer.name : "Unregistered vehicle"} · {formatKL(p.issuedAt)}
+                  </p>
+                </div>
+                <ActionButton
+                  action={penaltyPaidAtOfficeAction}
+                  fields={{ penaltyId: p.id }}
+                  label="Paid at office"
+                  pendingLabel="Recording…"
+                  tone="secondary"
+                />
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
     </AppShell>
   );

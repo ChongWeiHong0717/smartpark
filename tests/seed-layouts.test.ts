@@ -17,5 +17,6 @@ describe("seed carpark layouts", () => {
     expect(warnings).toEqual([]);
     expect(layout.cells.some((c) => c.kind === "exit")).toBe(true);
     expect(layout.slots.filter((s) => s.isBuffer).length).toBeGreaterThan(0);
+    for (const kind of ["mall_entrance", "lift", "escalator"]) expect(layout.cells.some((c) => c.kind === kind)).toBe(true);
   });
 });

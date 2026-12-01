@@ -12,10 +12,12 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/customer/reservations", label: "Bookings" },
     { href: "/customer/credits", label: "Credits" },
     { href: "/customer/vehicles", label: "Vehicles" },
+    { href: "/customer/penalties", label: "Fines" },
     { href: "/carparks", label: "Carparks" },
   ],
   security: [
     { href: "/security", label: "Home" },
+    { href: "/security/reports", label: "Reports" },
     { href: "/carparks", label: "Carparks" },
   ],
   admin: [
@@ -24,6 +26,8 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/admin/carparks", label: "Carparks" },
     { href: "/admin/reservations", label: "Reservations" },
     { href: "/admin/transactions", label: "Transactions" },
+    { href: "/security/reports", label: "Reports" },
+    { href: "/admin/blocked", label: "Blocked" },
     { href: "/admin/settings", label: "Settings" },
   ],
 };

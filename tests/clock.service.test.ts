@@ -4,6 +4,7 @@ import { createSession, validateSessionToken } from "@/lib/auth/session";
 import { AuthorizationError, type Actor } from "@/lib/roles";
 import { appNow, CLOCK_DISABLED, CLOCK_OUT_OF_RANGE, getClock, resetClock, setClock, shiftClock } from "@/services/clock";
 import { runTimedRules } from "@/services/jobs";
+import { payPenaltyOnline } from "@/services/penalties";
 import { checkIn, checkOut, createReservation } from "@/services/reservations";
 import { booking, bookingCarpark, customerWithCredit, klAt } from "./support/booking";
 import { createUser, resetDb } from "./support/db";
@@ -95,8 +96,13 @@ describe("simulated clock", () => {
 
     // Jump past the second booking's grace period and the first booking's end.
     await setClock(user, { date: "2026-12-01", time: "12:20" });
-    expect(await runTimedRules()).toEqual({ noShows: 1, overstaysFlagged: 1 });
+    expect(await runTimedRules()).toEqual({ noShows: 1, overstaysFlagged: 1, compensationExpired: 0 });
     expect((await db.reservation.findUniqueOrThrow({ where: { id: second.data.id } })).status).toBe("no_show");
+
+    // The overstay penalty, stamped with the app clock, is paid before check-out.
+    const penalty = await db.penalty.findFirstOrThrow({ where: { reservationId: first.data.id } });
+    expect(penalty.issuedAt.toISOString()).toBe(new Date("2026-12-01T12:20:00+08:00").toISOString());
+    expect((await payPenaltyOnline(user, penalty.id)).ok).toBe(true);
 
     // 1 h 20 min over: 2 started hours at 200% of RM 3.00.
     const out = await checkOut(user, first.data.id);

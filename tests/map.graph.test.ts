@@ -16,6 +16,14 @@ describe("buildGraph", () => {
     expect(g.entranceKey).toBe("0,0");
   });
 
+  it("leaves mall entrances, lifts and escalators out of the driving graph", () => {
+    const layout = parseAsciiLayout(["E=M=L=/"]);
+    expect(layout.cells.map((c) => c.kind)).toEqual(["entrance", "road", "mall_entrance", "road", "lift", "road", "escalator"]);
+    const g = buildGraph(layout);
+    expect(g.nodes.map((n) => n.key)).toEqual(["0,0", "1,0", "3,0", "5,0"]);
+    expect(hasEdge(g, "1,0", "3,0")).toBe(false);
+  });
+
   it("only lets traffic leave a one-way cell in its arrow direction", () => {
     const g = buildGraph(parseAsciiLayout(["=>=", ".=."]));
     expect(hasEdge(g, "1,0", "2,0")).toBe(true); // along the arrow

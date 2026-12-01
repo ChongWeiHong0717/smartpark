@@ -8,7 +8,7 @@ import { requirePageRole } from "@/lib/auth/dal";
 import { RESERVATION_STATUSES, STATUS_LABEL } from "@/lib/booking/status";
 import { formatRM } from "@/lib/money";
 import { formatKL, formatKLTime } from "@/lib/time";
-import { listReservations } from "@/services/reservations";
+import { listReservations, parseReservationSearch } from "@/services/reservations";
 
 export const metadata: Metadata = { title: "Reservations · SmartPark" };
 
@@ -22,28 +22,72 @@ export default function AdminReservationsPage({ searchParams }: PageProps<"/admi
 
 async function AdminReservations({ searchParams }: { searchParams: PageProps<"/admin/reservations">["searchParams"] }) {
   const user = await requirePageRole("admin");
-  const { status } = await searchParams;
-  const current = typeof status === "string" && (RESERVATION_STATUSES as readonly string[]).includes(status) ? status : "";
-  const rows = await listReservations(user, current);
-  const filters = [["", "All"], ...RESERVATION_STATUSES.map((s) => [s, STATUS_LABEL[s]])] as const;
+  const params = await searchParams;
+  const search = { status: params.status, plate: params.plate, date: params.date };
+  const filters = parseReservationSearch(search);
+  const rows = await listReservations(user, search);
+  const searching = Boolean(filters.status || filters.plate || filters.date);
+  const inputClass =
+    "rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20";
 
   return (
     <AppShell user={user} title="Reservations" wide>
-      <nav className="flex flex-wrap gap-2 text-sm" aria-label="Filter by status">
-        {filters.map(([value, label]) => (
-          <Link
-            key={value}
-            href={value ? `/admin/reservations?status=${value}` : "/admin/reservations"}
-            aria-current={current === value ? "page" : undefined}
-            className="rounded-full border border-slate-300 px-3 py-1 text-slate-700 hover:bg-slate-100 aria-[current=page]:border-blue-600 aria-[current=page]:bg-blue-50 aria-[current=page]:text-blue-800"
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
       <Card>
+        <form method="get" action="/admin/reservations" role="search" className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="plate" className="text-sm font-medium text-slate-700">
+              Plate
+            </label>
+            <input
+              id="plate"
+              name="plate"
+              defaultValue={filters.plate}
+              placeholder="e.g. WXY 1234 or part of it"
+              autoCapitalize="characters"
+              className={inputClass}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="date" className="text-sm font-medium text-slate-700">
+              Start date
+            </label>
+            <input id="date" name="date" type="date" defaultValue={filters.date} className={inputClass} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="status" className="text-sm font-medium text-slate-700">
+              Status
+            </label>
+            <select id="status" name="status" defaultValue={filters.status} className={inputClass}>
+              <option value="">All</option>
+              {RESERVATION_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABEL[s]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="submit" className="rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white hover:bg-blue-700">
+            Search
+          </button>
+          {searching ? (
+            <Link href="/admin/reservations" className="py-2.5 text-sm font-medium text-blue-700 hover:underline">
+              Clear
+            </Link>
+          ) : null}
+        </form>
+        {filters.dateError ? <p className="mt-2 text-sm text-red-600">That date is not valid, so it was ignored.</p> : null}
+      </Card>
+      <Card>
+        {searching ? (
+          <p className="mb-3 text-sm text-slate-600">
+            {rows.length === 200 ? "Showing the newest 200 matches" : `${rows.length} match${rows.length === 1 ? "" : "es"}`}
+            {filters.plate ? ` for plates containing ${filters.plate}` : ""}
+            {filters.date ? ` starting on ${filters.date}` : ""}
+            {filters.status ? ` that are ${STATUS_LABEL[filters.status as keyof typeof STATUS_LABEL].toLowerCase()}` : ""}.
+          </p>
+        ) : null}
         {rows.length === 0 ? (
-          <p className="text-slate-600">No reservations.</p>
+          <p className="text-slate-600">{searching ? "No reservations match." : "No reservations."}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">

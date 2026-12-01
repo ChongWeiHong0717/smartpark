@@ -61,6 +61,9 @@ const SWATCH: Record<LayoutTool, string> = {
   obstacle: "bg-slate-800",
   entrance: "bg-green-600",
   exit: "bg-red-600",
+  mall_entrance: "bg-violet-600",
+  lift: "bg-sky-600",
+  escalator: "bg-teal-600",
 };
 
 export function LayoutEditor({ initial }: { initial: CarparkLayout }) {

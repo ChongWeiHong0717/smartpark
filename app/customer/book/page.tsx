@@ -11,6 +11,8 @@ import { hasOutstanding } from "@/services/reservations";
 import { appNow } from "@/services/clock";
 import { getSettings } from "@/services/settings";
 import { listVehicles } from "@/services/vehicles";
+import { PenaltyNotice } from "@/components/violations";
+import { listMyPenalties } from "@/services/penalties";
 import { BookingForm } from "./booking-form";
 
 export const metadata: Metadata = { title: "Book a slot · SmartPark" };
@@ -25,20 +27,32 @@ export default function BookPage({ searchParams }: PageProps<"/customer/book">) 
 
 async function Book({ searchParams }: { searchParams: PageProps<"/customer/book">["searchParams"] }) {
   const user = await requirePageRole("customer");
-  const [carparks, vehicles, settings, owing, params] = await Promise.all([
+  const [carparks, vehicles, settings, owing, penalties, params] = await Promise.all([
     listCarparks(user),
     listVehicles(user),
     getSettings(),
     hasOutstanding(user),
+    listMyPenalties(user),
     searchParams,
   ]);
+  const fined = penalties.some((p) => !p.settledAt);
   const bookable = carparks.filter((c) => c.assignableCount > 0);
   const requested = Number(params.carpark);
   const defaultCarparkId = bookable.find((c) => c.id === requested)?.id ?? bookable[0]?.id ?? 0;
   const now = await appNow();
 
   let body;
-  if (owing) {
+  if (fined) {
+    body = (
+      <Alert>
+        You have an unpaid fine.{" "}
+        <Link href="/customer/penalties" className="font-medium underline">
+          Pay it
+        </Link>{" "}
+        before making a new booking.
+      </Alert>
+    );
+  } else if (owing) {
     body = (
       <Alert>
         You have an unpaid overstay charge.{" "}
@@ -76,6 +90,11 @@ async function Book({ searchParams }: { searchParams: PageProps<"/customer/book"
   return (
     <AppShell user={user} title="Book a slot">
       <Card>{body}</Card>
+      <PenaltyNotice
+        wrongSlotPenaltySen={settings.wrongSlotPenaltySen}
+        overstayPenaltySen={settings.overstayPenaltySen}
+        overstayRatePercent={settings.overstayRatePercent}
+      />
     </AppShell>
   );
 }

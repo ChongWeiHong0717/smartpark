@@ -26,7 +26,10 @@ model User {
   sessions      Session[]
   vehicles      Vehicle[]
   reservations  Reservation[]
-  creditEntries CreditEntry[] @relation("owner")
+  creditEntries CreditEntry[]     @relation("owner")
+  reports       ViolationReport[] @relation("reporter")
+  reviews       ViolationReport[] @relation("reviewer")
+  penalties     Penalty[]         @relation("penalized")
 }
 
 model Session {
@@ -67,6 +70,10 @@ enum CellKind {
   obstacle
   entrance
   exit
+  /// Walk-in access for people, not cars. Shown on the map only; never part of a route.
+  mall_entrance
+  lift
+  escalator
 }
 
 enum NavNodeKind {
@@ -115,11 +122,15 @@ model Slot {
   /// The side of the slot that opens onto the road.
   facing        Dir
   isBuffer      Boolean       @default(false)
-  isUnavailable Boolean       @default(false)
+  isUnavailable Boolean           @default(false)
   /// Derived on layout save: route length from the entrance, null when unreachable.
   routeDistance Int?
+  /// Derived on layout save: steps to the nearest mall entrance, lift or escalator; null when there is none.
+  /// Slot assignment prefers the smallest, falling back to routeDistance.
+  walkDistance  Int?
   navNodes      NavNode[]
   reservations  Reservation[]
+  reports       ViolationReport[]
 
   @@unique([carparkId, x, y])
   @@unique([carparkId, label])
@@ -176,6 +187,8 @@ enum ReservationStatus {
 enum SettledVia {
   gate_card
   office
+  /// Card payment on the website (simulated).
+  online_card
 }
 
 model Reservation {
@@ -213,6 +226,8 @@ model Reservation {
   updatedAt              DateTime           @updatedAt
   events                 ReservationEvent[]
   creditEntries          CreditEntry[]
+  report                 ViolationReport?
+  penalties              Penalty[]
 
   @@index([slotId, status, startAt])
   @@index([userId, startAt])
@@ -238,6 +253,10 @@ enum CreditKind {
   booking_charge
   cancellation_refund
   overstay_charge
+  /// Awarded to the reporter when a violation report is approved. Expires (expiresAt).
+  compensation
+  /// Written by the timed rules: removes compensation credit left unspent at its expiry.
+  compensation_expiry
 }
 
 /// Append-only credit ledger. A balance is the sum of a user's entries; rows are never updated or deleted.
@@ -257,6 +276,108 @@ model CreditEntry {
   createdAt     DateTime     @default(now())
 
   @@index([userId, createdAt])
+}
+
+// ---------- Phase 5: violation reports and penalties ----------
+
+enum ViolationStatus {
+  submitted
+  under_review
+  approved
+  rejected
+}
+
+/// What happened to the reporter's booking when the report was filed.
+enum ReportOutcome {
+  moved
+  cancelled
+}
+
+/// A customer's report that their assigned slot is occupied. One per reservation.
+model ViolationReport {
+  id                 Int               @id @default(autoincrement())
+  reservationId      Int               @unique
+  reservation        Reservation       @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  reporterId         Int
+  reporter           User              @relation("reporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  /// The occupied slot. Null once the slot is removed from the layout.
+  slotId             Int?
+  slot               Slot?             @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  slotLabel          String            @db.VarChar(10)
+  /// While the report is open, the slot counts as occupied until this time (the reporter's booking end).
+  slotBlockedUntil   DateTime
+  outcome            ReportOutcome
+  /// The slot the reporter was moved to; null when the booking was cancelled.
+  movedToSlotLabel   String?           @db.VarChar(10)
+  description        String            @db.VarChar(500)
+  status             ViolationStatus
+  /// Business time of the report (app clock).
+  submittedAt        DateTime
+  reviewerId         Int?
+  reviewer           User?             @relation("reviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewStartedAt    DateTime?
+  decidedAt          DateTime?
+  /// Plate of the vehicle in the slot, as read by security from the photos or on site.
+  offenderPlate      String?           @db.VarChar(10)
+  /// Whether the vehicle was still in the slot when security arrived.
+  vehicleOnSite      Boolean?
+  /// Whether the photos clearly show the plate and the slot number.
+  photosClear        Boolean?
+  decisionReason     String?           @db.VarChar(255)
+  investigationNotes String?           @db.Text
+  /// Real server time the report and its photos were received.
+  createdAt          DateTime          @default(now())
+  photos             ViolationPhoto[]
+  penalty            Penalty?
+
+  @@index([status, submittedAt])
+  @@index([slotId, status])
+}
+
+/// A photo stored outside public/ (see lib/violations/photos.ts); served only to the reporter, security and admins.
+model ViolationPhoto {
+  id         Int             @id @default(autoincrement())
+  reportId   Int
+  report     ViolationReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  /// Random file name inside the photo directory.
+  fileName   String          @unique @db.VarChar(80)
+  mimeType   String          @db.VarChar(20)
+  sizeBytes  Int
+  /// Real server upload time.
+  uploadedAt DateTime        @default(now())
+
+  @@index([reportId])
+}
+
+enum PenaltyReason {
+  overstay
+  wrong_slot
+}
+
+/// A fine against a plate. When the plate belongs to a customer, an unpaid penalty
+/// blocks their check-out and new bookings. Unregistered plates are recorded only.
+model Penalty {
+  id                Int              @id @default(autoincrement())
+  plateNumber       String           @db.VarChar(10)
+  userId            Int?
+  user              User?            @relation("penalized", fields: [userId], references: [id], onDelete: Restrict)
+  reason            PenaltyReason
+  amountSen         Int
+  /// The overstayed booking (overstay penalties).
+  reservationId     Int?
+  reservation       Reservation?     @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  /// The approved report that led to this penalty, if any.
+  violationReportId Int?             @unique
+  violationReport   ViolationReport? @relation(fields: [violationReportId], references: [id], onDelete: Restrict)
+  /// Business time the penalty was recorded.
+  issuedAt          DateTime
+  settledAt         DateTime?
+  settledVia        SettledVia?
+  settledById       Int?
+  createdAt         DateTime         @default(now())
+
+  @@unique([reservationId, reason])
+  @@index([userId, settledAt])
 }
 
 /// Testing aid: one row holding how far the app clock is shifted from real time.

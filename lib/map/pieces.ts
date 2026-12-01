@@ -1,7 +1,19 @@
 import { DIRS, type CellKind, type Dir, type Point } from "./types";
 
 // Pieces in the carpark-layout palette. Strips and rows expand into single cells when placed.
-export const LAYOUT_PIECES = ["slot", "slotRow5", "road", "roadStrip5", "oneway", "obstacle", "entrance", "exit"] as const;
+export const LAYOUT_PIECES = [
+  "slot",
+  "slotRow5",
+  "road",
+  "roadStrip5",
+  "oneway",
+  "obstacle",
+  "entrance",
+  "exit",
+  "mall_entrance",
+  "lift",
+  "escalator",
+] as const;
 export type LayoutPiece = (typeof LAYOUT_PIECES)[number];
 
 
@@ -14,6 +26,9 @@ export const PIECE_LABELS: Record<LayoutPiece, string> = {
   obstacle: "Obstacle",
   entrance: "Entry gate",
   exit: "Exit gate",
+  mall_entrance: "Mall entrance",
+  lift: "Lift",
+  escalator: "Escalator",
 };
 
 /** Rotation is 0-3 quarter turns; it maps to a direction (N, E, S, W). */
@@ -48,6 +63,9 @@ export function cellKindFor(piece: LayoutPiece): CellKind | null {
     case "obstacle":
     case "entrance":
     case "exit":
+    case "mall_entrance":
+    case "lift":
+    case "escalator":
       return piece;
     default:
       return null;

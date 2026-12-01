@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { routesFromEntrance, type Route } from "@/lib/map/route";
+import { walkFromAccess, type WalkInfo } from "@/lib/map/walk";
 import { pointKey, type Layout, type SlotDraft } from "@/lib/map/types";
 import { validateLayout, type Issue } from "@/lib/map/validate";
 import { assertRole, type Actor } from "@/lib/roles";
@@ -16,6 +17,8 @@ export type CarparkLayout = {
   routeDistances: Record<string, number | null>;
   /** Route from the entry gate per slot key; null when unreachable. */
   routes: Record<string, Route | null>;
+  /** Nearest mall entrance, lift or escalator per slot key, with the walking path; null when none. */
+  walks: Record<string, WalkInfo | null>;
 };
 
 export type SaveLayoutResult =
@@ -73,7 +76,21 @@ async function loadLayout(id: number): Promise<CarparkLayout | null> {
     layout,
     routeDistances,
     routes: routesFromEntrance(layout),
+    walks: walkFromAccess(layout),
   };
+}
+
+/**
+ * Recomputes every slot's walking distance from the saved layout without changing anything else.
+ * For layouts saved before walking distances existed; the seed runs it, and reruns change nothing.
+ */
+export async function refreshWalkDistances(carparkId: number): Promise<void> {
+  const loaded = await loadLayout(carparkId);
+  if (!loaded) return;
+  const walks = walkFromAccess(loaded.layout);
+  await db.$transaction(
+    loaded.layout.slots.map((s) => db.slot.update({ where: { id: s.id! }, data: { walkDistance: walks[s.key]?.distance ?? null } })),
+  );
 }
 
 /**
@@ -157,18 +174,23 @@ export async function saveLayout(
       for (const s of kept) {
         await tx.slot.update({ where: { id: s.id! }, data: { label: `~${s.id}`, x: -s.id!, y: -1 } });
       }
+      const walks = walkFromAccess(layout);
+      const distances = (s: SlotDraft) => ({
+        routeDistance: validation.routeDistances.get(s.key) ?? null,
+        walkDistance: walks[s.key]?.distance ?? null,
+      });
       const slotIdByKey = new Map<string, number>();
       for (const s of kept) {
         await tx.slot.update({
           where: { id: s.id! },
-          data: slotData(s, validation.routeDistances.get(s.key) ?? null),
+          data: slotData(s, distances(s)),
         });
         slotIdByKey.set(s.key, s.id!);
       }
       for (const s of layout.slots) {
         if (slotIdByKey.has(s.key)) continue;
         const created = await tx.slot.create({
-          data: { carparkId: id.data, ...slotData(s, validation.routeDistances.get(s.key) ?? null) },
+          data: { carparkId: id.data, ...slotData(s, distances(s)) },
           select: { id: true },
         });
         slotIdByKey.set(s.key, created.id);
@@ -222,7 +244,7 @@ export async function saveLayout(
   return { ok: true, data: { ...saved, warnings: validation.warnings } };
 }
 
-function slotData(s: SlotDraft, routeDistance: number | null) {
+function slotData(s: SlotDraft, distances: { routeDistance: number | null; walkDistance: number | null }) {
   return {
     label: s.label.trim(),
     x: s.x,
@@ -230,6 +252,6 @@ function slotData(s: SlotDraft, routeDistance: number | null) {
     facing: s.facing,
     isBuffer: s.isBuffer,
     isUnavailable: s.isUnavailable,
-    routeDistance,
+    ...distances,
   };
 }

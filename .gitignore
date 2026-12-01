@@ -41,5 +41,8 @@ yarn-error.log*
 next-env.d.ts
 !.env.example
 
+# uploaded violation photos (served only through an access-checked route)
+/storage/
+
 # prisma generated client
 /generated/

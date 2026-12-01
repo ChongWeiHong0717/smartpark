@@ -4,7 +4,16 @@ import type { Actor } from "@/lib/roles";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import { balanceOf } from "@/services/credits";
 import { runTimedRules } from "@/services/jobs";
-import { checkIn, checkOut, createReservation, flagOverstays, listOverstays, markNoShows } from "@/services/reservations";
+import { payPenaltyOnline } from "@/services/penalties";
+import {
+  checkIn,
+  checkOut,
+  createReservation,
+  flagOverstays,
+  listOverstays,
+  markNoShows,
+  PENALTY_UNPAID,
+} from "@/services/reservations";
 import { updateSettings } from "@/services/settings";
 import { booking, bookingCarpark, customerWithCredit, klAt, NOW } from "./support/booking";
 import { createUser, resetDb } from "./support/db";
@@ -49,7 +58,7 @@ describe("no-shows", () => {
     await runTimedRules(later);
 
     const again = await runTimedRules(later);
-    expect(again).toEqual({ noShows: 0, overstaysFlagged: 0 });
+    expect(again).toEqual({ noShows: 0, overstaysFlagged: 0, compensationExpired: 0 });
     expect(await db.reservationEvent.count({ where: { reservationId: res.id } })).toBe(2);
 
     const late = await checkIn(user, res.id, klAt("10:14"));
@@ -135,9 +144,33 @@ describe("overstay flags", () => {
     expect(row).toMatchObject({ id: res.id, overMinutes: 10, overstaySoFarSen: 600 });
     expect(row!.overstayFlaggedAt).not.toBeNull();
 
+    // The flag recorded the overstay penalty; check-out is blocked until it is paid.
+    expect(await checkOut(user, res.id, klAt("11:10"))).toEqual({ ok: false, error: PENALTY_UNPAID });
+    const penalty = await db.penalty.findFirstOrThrow({ where: { reservationId: res.id } });
+    expect(penalty.issuedAt.toISOString()).toBe(klAt("11:10").toISOString());
+    await payPenaltyOnline(user, penalty.id, klAt("11:10"));
     const out = await checkOut(user, res.id, klAt("11:10"));
     if (!out.ok) throw new Error(out.error);
     expect(out.data).toEqual({ overstayFeeSen: 600, fromCreditsSen: 600, outstandingSen: 0 });
+  });
+
+  it("record the overstay penalty once, and none when it is set to 0", async () => {
+    const { carpark, user, res } = await setup();
+    await checkIn(user, res.id, klAt("10:00"));
+    await flagOverstays(klAt("11:01"));
+    await flagOverstays(klAt("11:30"));
+    await checkOut(user, res.id, klAt("11:40"));
+    expect(await db.penalty.count({ where: { reservationId: res.id } })).toBe(1);
+
+    const admin = await createUser("admin");
+    const saved = await updateSettings(admin, { ...DEFAULT_SETTINGS, overstayPenaltySen: 0 });
+    if (!saved.ok) throw new Error(saved.error);
+    const other = await customerWithCredit(5000, "ZZZ9");
+    const late = await book(other.user, carpark.id, other.vehicle.id, "12:00", 60);
+    await checkIn(other.user, late.id, klAt("12:00"));
+    await flagOverstays(klAt("13:30"));
+    expect(await db.penalty.count({ where: { reservationId: late.id } })).toBe(0);
+    expect((await checkOut(other.user, late.id, klAt("13:30"))).ok).toBe(true);
   });
 
   it("are never set on completed bookings", async () => {

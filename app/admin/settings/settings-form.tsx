@@ -5,7 +5,7 @@ import { Alert, Button, Field } from "@/components/ui";
 import { SETTING_DEFS, SETTING_KEYS, type Settings } from "@/lib/settings";
 import { updateSettingsAction } from "./actions";
 
-const UNIT_LABEL = { minutes: "minutes", hours: "hours", days: "days", percent: "%", sen: "RM" } as const;
+const UNIT_LABEL = { minutes: "minutes", hours: "hours", days: "days", months: "months", percent: "%", sen: "RM" } as const;
 
 export function SettingsForm({ settings }: { settings: Settings }) {
   const [state, action, pending] = useActionState(updateSettingsAction, undefined);

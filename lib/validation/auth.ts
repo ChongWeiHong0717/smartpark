@@ -23,7 +23,7 @@ export const plateSchema = z
   .string({ error: "Plate number is required." })
   .transform(normalizePlate)
   .refine(isValidPlate, {
-    error: "Enter a valid plate number: 2 to 10 letters and digits, e.g. WXY 1234.",
+    error: "Enter a valid plate number: up to 10 letters and digits including at least one digit, e.g. WXY 1234 or 11.",
   });
 
 export const loginSchema = z.object({

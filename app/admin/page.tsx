@@ -44,9 +44,21 @@ async function AdminHome() {
           </Link>
         </div>
       </Card>
+      <Card title="Reports and fines">
+        <p className="text-slate-600">Review violation reports, and see customers blocked by unpaid fines or overstay charges.</p>
+        <div className="mt-3 flex flex-wrap gap-4">
+          <Link href="/security/reports" className="font-medium text-blue-700 hover:underline">
+            Violation reports
+          </Link>
+          <Link href="/admin/blocked" className="font-medium text-blue-700 hover:underline">
+            Blocked customers
+          </Link>
+        </div>
+      </Card>
       <Card title="Timed rules">
         <p className="mb-3 text-slate-600">
-          Marks no-shows after the grace period and flags cars still parked after their end time. <code>npm run jobs</code> runs
+          Marks no-shows after the grace period, flags cars still parked after their end time (recording the overstay fine) and
+          expires unspent compensation credit. <code>npm run jobs</code> runs
           this every minute; the button runs it once now.
         </p>
         <ActionButton action={runTimedRulesAction} fields={{}} label="Run timed rules now" pendingLabel="Running…" tone="secondary" />

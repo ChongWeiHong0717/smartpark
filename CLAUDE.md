@@ -18,7 +18,7 @@ Web-based parking reservation and navigation system. The full requirements are i
 Add these to `package.json` as the pieces are set up, and keep this list accurate.
 
 - `npm run dev` starts the app
-- `npm run jobs` runs the timed rules (no-shows after the grace period, overstay flags) every minute; `npm run jobs -- --once` runs one pass. Admins can also run them from the admin home
+- `npm run jobs` runs the timed rules (no-shows after the grace period, overstay flags with their fines, expiry of unspent compensation credit) every minute; `npm run jobs -- --once` runs one pass. Admins can also run them from the admin home
 - `npm run db:migrate` creates and applies a migration on `smartpark` and regenerates the Prisma client. Restart `npm run dev` afterwards: the dev server caches the old client
 - `npm run db:seed` loads sample data (demo accounts, two carpark layouts and RM 50 of credit for the demo customer); safe to rerun, it leaves edited layouts and existing credit history alone
 - `npm test` runs tests against `smartpark_test` (migrations are applied automatically)
@@ -31,7 +31,7 @@ Add these to `package.json` as the pieces are set up, and keep this list accurat
 - Booking timings, fees, penalties, credit amounts and expiry are configurable settings, never hard-coded.
 - Slot assignment runs inside a database transaction with row locks (`SELECT ... FOR UPDATE`), so two bookings can never take the same slot.
 - Overlap checks include the gap between bookings.
-- Routes use Dijkstra on a directed graph. Assign the free, non-buffer slot with the shortest route.
+- Routes use Dijkstra on a directed graph. Assign the free, non-buffer slot with the shortest walk to a mall entrance, lift or escalator, then the shortest route from the entry gate (the only order for carparks without walk-in access points).
 - Reservation status changes go through one service module that rejects invalid transitions.
 - Business logic lives in server-side service modules, not in React components.
 - The credit ledger is append-only. Calculate balances from its entries.

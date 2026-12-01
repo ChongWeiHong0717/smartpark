@@ -6,7 +6,7 @@ import { hashPassword } from "@/lib/auth/password";
 import { parseAsciiLayout } from "@/lib/map/ascii";
 import type { Role } from "@/lib/roles";
 import { createCarpark } from "@/services/carparks";
-import { saveLayout } from "@/services/layouts";
+import { refreshWalkDistances, saveLayout } from "@/services/layouts";
 import { SEED_CARPARKS } from "./seed-layouts";
 
 if (process.env.NODE_ENV === "production") {
@@ -54,7 +54,9 @@ async function seedCarparks(admin: { id: number; role: Role }) {
       carpark = await db.carpark.findUniqueOrThrow({ where: { id: created.data.id } });
     }
     if (carpark.layoutVersion > 0) {
-      console.log(`carpark   ${name}: layout already set, left unchanged`);
+      // Layouts saved before walking distances existed get them filled in; the layout itself is untouched.
+      await refreshWalkDistances(carpark.id);
+      console.log(`carpark   ${name}: layout already set, left unchanged (walking distances refreshed)`);
       continue;
     }
     const result = await saveLayout(admin, carpark.id, 0, parseAsciiLayout(rows, prefix));

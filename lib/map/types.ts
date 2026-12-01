@@ -3,8 +3,16 @@
 export const DIRS = ["N", "E", "S", "W"] as const;
 export type Dir = (typeof DIRS)[number];
 
-export const CELL_KINDS = ["road", "oneway", "obstacle", "entrance", "exit"] as const;
+export const CELL_KINDS = ["road", "oneway", "obstacle", "entrance", "exit", "mall_entrance", "lift", "escalator"] as const;
 export type CellKind = (typeof CELL_KINDS)[number];
+
+/** Walk-in access points for people (mall door, lifts, escalators). Not drivable, so never on a route. */
+export const PEDESTRIAN_KINDS = ["mall_entrance", "lift", "escalator"] as const satisfies readonly CellKind[];
+export type PedestrianKind = (typeof PEDESTRIAN_KINDS)[number];
+
+export function isPedestrian(kind: CellKind | undefined): kind is PedestrianKind {
+  return (PEDESTRIAN_KINDS as readonly string[]).includes(kind ?? "");
+}
 
 export type Point = { x: number; y: number };
 

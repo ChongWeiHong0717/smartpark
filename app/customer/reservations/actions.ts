@@ -4,7 +4,37 @@ import { refresh } from "next/cache";
 import { requireRole } from "@/lib/auth/dal";
 import { formatRM } from "@/lib/money";
 import type { FormState } from "@/lib/validation/auth";
+import { MAX_PHOTO_BYTES, MAX_PHOTOS } from "@/lib/violations/photos";
+import { payPenaltyOnline } from "@/services/penalties";
 import { cancelReservation, checkIn, checkOut, settleOutstanding } from "@/services/reservations";
+import { describeSubmitResult, submitReport } from "@/services/violations";
+
+export async function reportSlotAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireRole("customer");
+  const files = formData.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  // Refuse oversized uploads before reading them into memory; the service checks again.
+  if (files.length > MAX_PHOTOS) return { errors: { photos: [`Add at most ${MAX_PHOTOS} photos.`] } };
+  if (files.some((f) => f.size > MAX_PHOTO_BYTES)) {
+    return { errors: { photos: [`Each photo must be ${MAX_PHOTO_BYTES / 1024 / 1024} MB or smaller.`] } };
+  }
+  const photos = await Promise.all(files.map(async (f) => ({ bytes: new Uint8Array(await f.arrayBuffer()) })));
+  const result = await submitReport(
+    user,
+    { reservationId: formData.get("reservationId"), description: formData.get("description") ?? "" },
+    photos,
+  );
+  if (!result.ok) return result.field ? { errors: { [result.field]: [result.error] } } : { message: result.error };
+  refresh();
+  return { ok: true, message: describeSubmitResult(result.data) };
+}
+
+export async function payPenaltyAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireRole("customer");
+  const result = await payPenaltyOnline(user, formData.get("penaltyId"));
+  if (!result.ok) return { message: result.error };
+  refresh();
+  return { ok: true, message: "Fine paid by card (simulated). You are no longer blocked by it." };
+}
 
 export async function cancelAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireRole("customer");

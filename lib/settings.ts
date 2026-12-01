@@ -1,6 +1,6 @@
 // Configurable business settings. Defaults live here; an admin-saved row in `Setting` overrides one.
 
-export type SettingUnit = "minutes" | "hours" | "days" | "percent" | "sen";
+export type SettingUnit = "minutes" | "hours" | "days" | "months" | "percent" | "sen";
 
 export type SettingDef = { label: string; help: string; unit: SettingUnit; min: number; max: number; default: number };
 
@@ -84,6 +84,38 @@ export const SETTING_DEFS = {
     min: 100,
     max: 1_000_000,
     default: 50_000,
+  },
+  overstayPenaltySen: {
+    label: "Overstay penalty",
+    help: "Flat fine when a car is still parked after its end time, on top of the overstay charge. Unpaid, it blocks check-out and new bookings. 0 turns it off.",
+    unit: "sen",
+    min: 0,
+    max: 100_000,
+    default: 5000,
+  },
+  wrongSlotPenaltySen: {
+    label: "Wrong-slot penalty",
+    help: "Fine recorded against the plate of a car found in someone else's slot (approved report). 0 turns it off.",
+    unit: "sen",
+    min: 0,
+    max: 100_000,
+    default: 5000,
+  },
+  compensationSen: {
+    label: "Report compensation",
+    help: "Credit given to the reporter when a violation report is approved.",
+    unit: "sen",
+    min: 0,
+    max: 100_000,
+    default: 1000,
+  },
+  compensationExpiryMonths: {
+    label: "Compensation expiry",
+    help: "Compensation credit not spent within this time expires.",
+    unit: "months",
+    min: 1,
+    max: 60,
+    default: 12,
   },
 } as const satisfies Record<string, SettingDef>;
 

@@ -26,6 +26,8 @@ export const CREDIT_KIND_LABEL: Record<CreditKind, string> = {
   booking_charge: "Booking",
   cancellation_refund: "Cancellation refund",
   overstay_charge: "Overstay",
+  compensation: "Compensation",
+  compensation_expiry: "Compensation expired",
 };
 
 /** Signed amount: green for credit added, slate for credit spent. */

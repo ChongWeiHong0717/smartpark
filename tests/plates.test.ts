@@ -11,15 +11,14 @@ describe("normalizePlate", () => {
 });
 
 describe("isValidPlate", () => {
-  it.each(["WXY1234", "VAB1234A", "PUTRAJAYA1", "W1"])("accepts %s", (plate) => {
+  it.each(["WXY1234", "VAB1234A", "PUTRAJAYA1", "W1", "1", "11", "123456"])("accepts %s", (plate) => {
     expect(isValidPlate(plate)).toBe(true);
   });
 
   it.each([
     ["empty", ""],
-    ["single character", "W"],
+    ["single letter", "W"],
     ["letters only", "ABCDEF"],
-    ["digits only", "123456"],
     ["too long", "ABCDEFGH123"],
     ["symbols", "WXY#1234"],
     ["lowercase (not normalized)", "wxy1234"],

@@ -10,8 +10,16 @@ import { Alert, Card, PageSkeleton } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth/dal";
 import { formatRM } from "@/lib/money";
 import { formatDuration, formatKL, formatKLTime } from "@/lib/time";
+import { PenaltyNotice, PhotoGrid, ReportStatusBadge } from "@/components/violations";
+import { ACCESS_LABEL } from "@/lib/map/walk";
+import { MAX_PHOTOS } from "@/lib/violations/photos";
+import { listMyPenalties } from "@/services/penalties";
 import { getMyReservation } from "@/services/reservations";
+import { getSettings } from "@/services/settings";
+import { getMyReport } from "@/services/violations";
+import { PenaltyList } from "../../penalty-list";
 import { cancelAction, checkInAction, checkOutAction, payAtGateAction } from "../actions";
+import { ReportForm } from "./report-form";
 
 export const metadata: Metadata = { title: "Booking · SmartPark" };
 
@@ -43,6 +51,8 @@ async function Reservation({
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const r = await getMyReservation(user, id);
   if (!r) notFound();
+  const [report, penalties, settings] = await Promise.all([getMyReport(user, r.id), listMyPenalties(user), getSettings()]);
+  const unpaid = penalties.filter((p) => !p.settledAt);
   const minutes = Math.round((r.endAt.getTime() - r.startAt.getTime()) / 60_000);
   const fields = { reservationId: r.id };
   const showRoute = r.status === "booked" || r.status === "checked_in";
@@ -104,6 +114,15 @@ async function Reservation({
         </dl>
       </Card>
 
+      {unpaid.length > 0 && (r.status === "booked" || r.status === "checked_in") ? (
+        <Card title="Unpaid fine">
+          <p className="mb-2 text-sm text-red-700">
+            You cannot check out or make new bookings until this is paid, here or at the security office.
+          </p>
+          <PenaltyList penalties={unpaid} />
+        </Card>
+      ) : null}
+
       {r.actions.payOutstanding ? (
         <Card title="Overstay payment">
           <p className="mb-3 text-sm text-slate-600">
@@ -151,6 +170,45 @@ async function Reservation({
         </Card>
       ) : null}
 
+      {report ? (
+        <Card title="Occupied slot report">
+          <div className="flex flex-col gap-3 text-sm">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-slate-700">
+                Reported slot {report.slotLabel} on {formatKL(report.submittedAt)}.{" "}
+                {report.outcome === "moved"
+                  ? `You were moved to slot ${report.movedToSlotLabel} at no charge.`
+                  : "No other slot was free, so the booking was cancelled and the fee refunded."}
+              </p>
+              <ReportStatusBadge status={report.status} />
+            </div>
+            {report.description ? <p className="text-slate-600">“{report.description}”</p> : null}
+            {report.decisionReason ? (
+              <p className="text-slate-700">
+                Security&apos;s decision: {report.decisionReason}
+                {report.decidedAt ? ` (${formatKL(report.decidedAt)})` : ""}
+              </p>
+            ) : null}
+            {report.compensationSen > 0 ? (
+              <Alert tone="success">{formatRM(report.compensationSen)} compensation was added to your credits.</Alert>
+            ) : null}
+            <PhotoGrid photoIds={report.photoIds} label={`Report on slot ${report.slotLabel}`} />
+          </div>
+        </Card>
+      ) : r.actions.report ? (
+        <Card title="Slot occupied?">
+          <ReportForm reservationId={r.id} slotLabel={r.slotLabel} maxPhotos={MAX_PHOTOS} />
+        </Card>
+      ) : null}
+
+      {r.status === "booked" || r.status === "checked_in" ? (
+        <PenaltyNotice
+          wrongSlotPenaltySen={settings.wrongSlotPenaltySen}
+          overstayPenaltySen={settings.overstayPenaltySen}
+          overstayRatePercent={settings.overstayRatePercent}
+        />
+      ) : null}
+
       {showRoute && r.layout ? (
         <Card title="Route to your slot">
           <div className="flex flex-col gap-3">
@@ -161,14 +219,21 @@ async function Reservation({
             ) : (
               <p className="text-sm text-amber-700">No route is available to this slot. Please ask security.</p>
             )}
+            {r.walk ? (
+              <p className="rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900">
+                Nearest way into the building: the <strong>{ACCESS_LABEL[r.walk.access.kind]}</strong>, about{" "}
+                {r.walk.distance} {r.walk.distance === 1 ? "step" : "steps"} on foot from {r.slotLabel} (dashed line).
+              </p>
+            ) : null}
             <CarparkMapSvg
               layout={r.layout}
-              title={`Route to slot ${r.slotLabel} in ${r.carparkName}`}
+              title={`Route to slot ${r.slotLabel} in ${r.carparkName}${r.walk ? `, and the walk to the nearest ${ACCESS_LABEL[r.walk.access.kind]}` : ""}`}
               route={r.route}
+              walkPath={r.walk?.path}
               selectedKey={r.slotKey}
               idPrefix="booking"
             />
-            <MapLegend showRoute />
+            <MapLegend showRoute showWalk={r.walk !== null} />
           </div>
         </Card>
       ) : null}

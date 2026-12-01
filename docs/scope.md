@@ -13,7 +13,7 @@ The project aims to make parking more convenient, reduce search time and resolve
 | Objective | Success criterion |
 | --- | --- |
 | Advance parking reservation | No slot is ever double-booked, including under simultaneous requests |
-| Automatic slot assignment | Each confirmed booking receives the free slot nearest the entrance |
+| Automatic slot assignment | Each confirmed booking receives the free slot with the shortest walk to a mall entrance, lift or escalator |
 | Route guidance | Every assignable slot has a valid route from the entrance |
 | Occupied-slot recovery | The customer is offered a replacement slot in the same session, if one is free |
 | Violation reporting and verification | Every report records photo evidence, a decision and the deciding officer |
@@ -41,7 +41,7 @@ Seven modules cover the full cycle from booking to dispute resolution.
 ### B. Parking reservation
 
 - Browse carparks and availability, then select a date, start time and end time.
-- Assign the free, non-buffer slot with the shortest route from the entrance.
+- Assign the free, non-buffer slot with the shortest walk to a mall entrance, lift or escalator. Ties, and carparks without any, go to the shortest route from the entry gate.
 - Prevent overlapping reservations, including the gap between bookings.
 - Show booking details, assigned slot and status; support cancellation, check-in and check-out.
 
@@ -56,6 +56,7 @@ Seven modules cover the full cycle from booking to dispute resolution.
 - Display a predefined carpark map with slots, roads and obstacles.
 - Store navigation nodes and connections, including one-way lanes.
 - Show a static route from the entrance to the assigned slot, without live position tracking.
+- Mark mall entrances, lifts and escalators on the map, and show the walk from the assigned slot to the nearest one.
 
 ### E. Violation reporting
 

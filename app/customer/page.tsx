@@ -7,7 +7,9 @@ import { requirePageRole } from "@/lib/auth/dal";
 import { formatKL, formatKLTime } from "@/lib/time";
 import { getMyBalance } from "@/services/credits";
 import { listMyReservations } from "@/services/reservations";
+import { listMyPenalties } from "@/services/penalties";
 import { listVehicles } from "@/services/vehicles";
+import { PenaltyList } from "./penalty-list";
 
 export default function CustomerHomePage() {
   return (
@@ -19,7 +21,13 @@ export default function CustomerHomePage() {
 
 async function CustomerHome() {
   const user = await requirePageRole("customer");
-  const [vehicles, balance, reservations] = await Promise.all([listVehicles(user), getMyBalance(user), listMyReservations(user)]);
+  const [vehicles, balance, reservations, penalties] = await Promise.all([
+    listVehicles(user),
+    getMyBalance(user),
+    listMyReservations(user),
+    listMyPenalties(user),
+  ]);
+  const unpaidFines = penalties.filter((p) => !p.settledAt);
   const upcoming = reservations
     .filter((r) => r.status === "booked" || r.status === "checked_in")
     .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
@@ -35,6 +43,12 @@ async function CustomerHome() {
           </Link>
           .
         </Alert>
+      ) : null}
+      {unpaidFines.length > 0 ? (
+        <Card title="Unpaid fine">
+          <p className="mb-2 text-sm text-red-700">Your account is blocked: you cannot check out or book until this is paid.</p>
+          <PenaltyList penalties={unpaidFines} />
+        </Card>
       ) : null}
       <BalanceTile balanceSen={balance} />
       <div className="grid grid-cols-2 gap-3">

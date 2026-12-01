@@ -1,5 +1,6 @@
 // Demo carpark layouts loaded by the seed. Kept apart from seed.ts so tests can check them.
-// E entry gate, X exit gate, = road, > < ^ v one-way, # obstacle, S slot, B buffer, U unavailable.
+// E entry gate, X exit gate, = road, > < ^ v one-way, # obstacle, S slot, B buffer, U unavailable,
+// M mall entrance, L lift, / escalator (walk-in access for people, shown on the map only).
 
 export type SeedCarpark = { name: string; hourlyRate: string; prefix: string; rows: string[] };
 
@@ -9,7 +10,7 @@ export const SEED_CARPARKS: SeedCarpark[] = [
     hourlyRate: "3.00",
     prefix: "A",
     rows: [
-      "################",
+      "####M######LL/##",
       "#SSSSSSSSSSSSSS#",
       "E==============#",
       "#SSSSSSBB#SSSS=#",
@@ -32,7 +33,7 @@ export const SEED_CARPARKS: SeedCarpark[] = [
       "#^SSSSS##SSSSSSSv#",
       "#=<<<<<<<<<<<<<<<#",
       "#=SSSSS##SSSSSSS##",
-      "#X################",
+      "#X#####M####LL/###",
     ],
   },
 ];

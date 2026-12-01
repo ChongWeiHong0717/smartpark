@@ -1,5 +1,6 @@
 import "server-only";
 import type { CreditKind, Prisma } from "@/generated/prisma/client";
+import { expiredUnspent } from "@/lib/credits/expiry";
 import { db } from "@/lib/db";
 import { formatRM, parseRMToSen } from "@/lib/money";
 import { fail, ok, type ServiceResult } from "@/lib/result";
@@ -28,8 +29,8 @@ export async function lockUser(tx: Tx, userId: number): Promise<boolean> {
 
 /**
  * Balance in sen: the sum of the user's ledger entries. Top-ups and refunds never
- * expire; expiring compensation credits will be removed by an `expiry` entry
- * written by a timed job, so the sum stays correct.
+ * expire; unspent compensation credit is removed by a `compensation_expiry` entry
+ * written by the timed rules (expireCompensation), so the sum stays correct.
  */
 export async function balanceOf(userId: number, client: Tx | typeof db = db): Promise<number> {
   const { _sum } = await client.creditEntry.aggregate({ where: { userId }, _sum: { amountSen: true } });
@@ -39,10 +40,52 @@ export async function balanceOf(userId: number, client: Tx | typeof db = db): Pr
 /** Appends one ledger entry. The caller holds the user lock. */
 export async function addEntry(
   tx: Tx,
-  entry: { userId: number; amountSen: number; kind: CreditKind; note: string; reservationId?: number; createdById?: number },
+  entry: {
+    userId: number;
+    amountSen: number;
+    kind: CreditKind;
+    note: string;
+    reservationId?: number;
+    createdById?: number;
+    expiresAt?: Date;
+  },
 ) {
   if (!Number.isInteger(entry.amountSen) || entry.amountSen === 0) throw new Error("Credit entries need a non-zero whole amount.");
-  return tx.creditEntry.create({ data: { ...entry, reservationId: entry.reservationId ?? null } });
+  if (entry.expiresAt && entry.kind !== "compensation") throw new Error("Only compensation credit expires.");
+  return tx.creditEntry.create({
+    data: { ...entry, reservationId: entry.reservationId ?? null, expiresAt: entry.expiresAt ?? null },
+  });
+}
+
+/**
+ * Timed rule: writes one `compensation_expiry` entry per customer whose compensation credit
+ * has passed its expiry unspent. Re-checked under the user lock, so reruns write nothing.
+ * Returns the number of customers whose credit expired.
+ */
+export async function expireCompensation(now: Date): Promise<number> {
+  const users = await db.creditEntry.findMany({
+    where: { kind: "compensation", expiresAt: { lte: now } },
+    distinct: ["userId"],
+    select: { userId: true },
+    orderBy: { userId: "asc" },
+  });
+  let count = 0;
+  for (const { userId } of users) {
+    const expired = await db.$transaction(async (tx) => {
+      await lockUser(tx, userId);
+      const entries = await tx.creditEntry.findMany({
+        where: { userId },
+        select: { id: true, amountSen: true, kind: true, expiresAt: true },
+      });
+      const amount = expiredUnspent(entries, now);
+      if (amount > 0) {
+        await addEntry(tx, { userId, amountSen: -amount, kind: "compensation_expiry", note: "Unspent compensation credit expired" });
+      }
+      return amount;
+    }, { isolationLevel: "ReadCommitted" });
+    if (expired > 0) count += 1;
+  }
+  return count;
 }
 
 export async function getMyBalance(actor: Actor): Promise<number> {

@@ -33,8 +33,25 @@ import { saveLayoutAction } from "@/app/admin/carparks/[id]/layout/actions";
 import { createCarparkAction, deleteCarparkAction, updateCarparkAction } from "@/app/admin/carparks/actions";
 import { topUpAction } from "@/app/customer/credits/actions";
 import { bookAction, quoteAction } from "@/app/customer/book/actions";
-import { cancelAction, checkInAction, checkOutAction, payAtGateAction } from "@/app/customer/reservations/actions";
-import { confirmLeftAction, paidAtOfficeAction } from "@/app/security/actions";
+import {
+  cancelAction,
+  checkInAction,
+  checkOutAction,
+  payAtGateAction,
+  payPenaltyAction,
+  reportSlotAction,
+} from "@/app/customer/reservations/actions";
+import {
+  confirmLeftAction,
+  decideReportAction,
+  paidAtOfficeAction,
+  penaltyPaidAtOfficeAction,
+  startReviewAction,
+} from "@/app/security/actions";
+import { GET as getPhoto } from "@/app/violations/photos/[id]/route";
+import { createReservation, checkIn } from "@/services/reservations";
+import { submitReport } from "@/services/violations";
+import { booking, bookingCarpark, customerWithCredit, klAt, NOW } from "./support/booking";
 import { updateSettingsAction } from "@/app/admin/settings/actions";
 import { runTimedRulesAction } from "@/app/admin/actions";
 import { clockAction } from "@/app/clock-actions";
@@ -223,10 +240,15 @@ describe("credit, booking and settings actions", () => {
     ["checkInAction", () => checkInAction(undefined, resForm())],
     ["checkOutAction", () => checkOutAction(undefined, resForm())],
     ["payAtGateAction", () => payAtGateAction(undefined, resForm())],
+    ["reportSlotAction", () => reportSlotAction(undefined, resForm())],
+    ["payPenaltyAction", () => payPenaltyAction(undefined, form({ penaltyId: "1" }))],
   ] as const;
   const staffOnly = [
     ["confirmLeftAction", () => confirmLeftAction(undefined, resForm())],
     ["paidAtOfficeAction", () => paidAtOfficeAction(undefined, resForm())],
+    ["startReviewAction", () => startReviewAction(undefined, form({ reportId: "1" }))],
+    ["decideReportAction", () => decideReportAction(undefined, form({ reportId: "1", decision: "reject", reason: "x" }))],
+    ["penaltyPaidAtOfficeAction", () => penaltyPaidAtOfficeAction(undefined, form({ penaltyId: "1" }))],
   ] as const;
 
   it.each([...customerOnly, ...staffOnly, ["updateSettingsAction", () => updateSettingsAction(undefined, settingsForm())] as const])(
@@ -264,6 +286,72 @@ describe("credit, booking and settings actions", () => {
     fd.set("topUpMinSen", "15.00");
     expect(await updateSettingsAction(undefined, fd)).toMatchObject({ ok: true });
     expect(await db.setting.findUnique({ where: { key: "topUpMinSen" } })).toMatchObject({ value: 1500 });
+  });
+});
+
+describe("violation report actions and photos", () => {
+  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 9, 9, 9]);
+
+  async function reportedPhoto() {
+    const { carpark } = await bookingCarpark();
+    const c = await customerWithCredit(5000, "AAA1");
+    const res = await createReservation(c.user, booking(carpark.id, c.vehicle.id, "10:00", 60), NOW);
+    if (!res.ok) throw new Error(res.error);
+    await checkIn(c.user, res.data.id, klAt("10:00"));
+    const rep = await submitReport(c.user, { reservationId: String(res.data.id) }, [{ bytes: JPEG }], klAt("10:05"));
+    if (!rep.ok) throw new Error(rep.error);
+    const photo = await db.violationPhoto.findFirstOrThrow();
+    return { customer: c.user, reportId: rep.data.reportId, reservationId: res.data.id, photoId: photo.id };
+  }
+
+  const fetchPhoto = (id: number) => getPhoto(new Request(`http://localhost/violations/photos/${id}`) as never, { params: Promise.resolve({ id: String(id) }) });
+
+  it("serves photos to the reporter and staff only", async () => {
+    const { customer, photoId } = await reportedPhoto();
+    expect((await fetchPhoto(photoId)).status).toBe(404); // not signed in
+
+    const { token } = await createSession(customer.id);
+    jar.set(SESSION_COOKIE, token);
+    const mine = await fetchPhoto(photoId);
+    expect(mine.status).toBe(200);
+    expect(mine.headers.get("content-type")).toBe("image/jpeg");
+    expect(new Uint8Array(await mine.arrayBuffer())).toEqual(JPEG);
+
+    jar.clear();
+    await signInAs("customer");
+    expect((await fetchPhoto(photoId)).status).toBe(404);
+    jar.clear();
+    await signInAs("security");
+    expect((await fetchPhoto(photoId)).status).toBe(200);
+  });
+
+  it("customer reports through the action with uploaded files; field errors come back", async () => {
+    const { carpark } = await bookingCarpark();
+    const c = await customerWithCredit(5000, "AAA1");
+    const res = await createReservation(c.user, booking(carpark.id, c.vehicle.id, "10:00", 60), NOW);
+    if (!res.ok) throw new Error(res.error);
+    await checkIn(c.user, res.data.id, klAt("10:00"));
+    const { token } = await createSession(c.user.id);
+    jar.set(SESSION_COOKIE, token);
+
+    const empty = form({ reservationId: String(res.data.id) });
+    expect(await reportSlotAction(undefined, empty)).toMatchObject({ errors: { photos: expect.any(Array) } });
+    const fd = form({ reservationId: String(res.data.id), description: "Blue van" });
+    fd.append("photos", new File([JPEG], "plate.jpg", { type: "image/jpeg" }));
+    expect(await reportSlotAction(undefined, fd)).toMatchObject({ ok: true, message: expect.stringContaining("moved to slot A-04") });
+  });
+
+  it("security decides through the action, reading checkboxes", async () => {
+    const { reportId } = await reportedPhoto();
+    await signInAs("security");
+    expect(await startReviewAction(undefined, form({ reportId: String(reportId) }))).toMatchObject({ ok: true });
+    const bad = await decideReportAction(undefined, form({ reportId: String(reportId), decision: "approve", offenderPlate: "BAD1", reason: "Found" }));
+    expect(bad).toMatchObject({ message: expect.stringContaining("Reject the report instead") });
+    const good = await decideReportAction(
+      undefined,
+      form({ reportId: String(reportId), decision: "approve", offenderPlate: "BAD1", reason: "Found", vehicleOnSite: "on" }),
+    );
+    expect(good).toMatchObject({ ok: true, message: expect.stringContaining("unregistered plate") });
   });
 });
 

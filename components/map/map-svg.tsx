@@ -1,7 +1,19 @@
 // Presentational SVG for carpark layouts. No hooks, so it renders
 // on the server for read-only pages and inside client components.
 import type { ReactNode } from "react";
-import { DELTA, DIRS, isDrivable, pointKey, type Cell, type Dir, type Layout, type Point, type SlotDraft } from "@/lib/map/types";
+import {
+  DELTA,
+  DIRS,
+  isDrivable,
+  isPedestrian,
+  pointKey,
+  type Cell,
+  type Dir,
+  type Layout,
+  type PedestrianKind,
+  type Point,
+  type SlotDraft,
+} from "@/lib/map/types";
 
 const COLORS = {
   ground: "#f1f5f9",
@@ -62,8 +74,56 @@ export function MapDefs({ idPrefix }: { idPrefix: string }) {
   );
 }
 
+export const PEDESTRIAN_STYLE: Record<PedestrianKind, { fill: string; title: string }> = {
+  mall_entrance: { fill: "#7c3aed", title: "Mall entrance" },
+  lift: { fill: "#0284c7", title: "Lift" },
+  escalator: { fill: "#0d9488", title: "Escalator" },
+};
+
+/** Icon for a walk-in access point, drawn in a unit cell at (0, 0). */
+function PedestrianIcon({ kind }: { kind: PedestrianKind }) {
+  if (kind === "mall_entrance") {
+    // A door with a handle.
+    return (
+      <g fill="none" stroke="#fff" strokeWidth={0.07} strokeLinejoin="round">
+        <rect x={0.3} y={0.2} width={0.4} height={0.62} rx={0.03} />
+        <circle cx={0.6} cy={0.53} r={0.035} fill="#fff" stroke="none" />
+        <line x1={0.2} y1={0.82} x2={0.8} y2={0.82} />
+      </g>
+    );
+  }
+  if (kind === "lift") {
+    // Up and down call arrows.
+    return (
+      <g fill="#fff">
+        <polygon points="0.5,0.16 0.72,0.42 0.28,0.42" />
+        <polygon points="0.5,0.84 0.28,0.58 0.72,0.58" />
+      </g>
+    );
+  }
+  // Escalator: rising steps between two rails.
+  return (
+    <g fill="none" stroke="#fff" strokeWidth={0.07} strokeLinejoin="round" strokeLinecap="round">
+      <polyline points="0.18,0.8 0.36,0.8 0.36,0.64 0.52,0.64 0.52,0.48 0.68,0.48 0.68,0.32 0.84,0.32" />
+      <line x1={0.18} y1={0.62} x2={0.7} y2={0.18} />
+    </g>
+  );
+}
+
 function CellShape({ cell, neighbours }: { cell: Cell; neighbours: Set<string> }) {
   const { x, y } = cell;
+  if (isPedestrian(cell.kind)) {
+    const style = PEDESTRIAN_STYLE[cell.kind];
+    return (
+      <g>
+        <title>{style.title}</title>
+        <rect x={x + 0.04} y={y + 0.04} width={0.92} height={0.92} rx={0.18} fill={style.fill} />
+        <g transform={`translate(${x} ${y})`} pointerEvents="none">
+          <PedestrianIcon kind={cell.kind} />
+        </g>
+      </g>
+    );
+  }
   if (cell.kind === "obstacle") {
     return <rect x={x + 0.04} y={y + 0.04} width={0.92} height={0.92} rx={0.08} fill={COLORS.obstacle} />;
   }
@@ -189,6 +249,24 @@ export function RouteLayer({ route, idPrefix }: { route: Point[]; idPrefix: stri
   );
 }
 
+/** Walking path from a slot to the nearest mall entrance, lift or escalator, as a dashed line. */
+export function WalkLayer({ path }: { path: Point[] }) {
+  if (path.length < 2) return null;
+  const points = path.map((p) => `${p.x + 0.5},${p.y + 0.5}`).join(" ");
+  return (
+    <polyline
+      points={points}
+      fill="none"
+      stroke="#7c3aed"
+      strokeWidth={0.12}
+      strokeDasharray="0.2 0.14"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      pointerEvents="none"
+    />
+  );
+}
+
 /** All layout shapes as an SVG group (no <svg> wrapper). */
 export function LayoutLayers({
   layout,
@@ -226,6 +304,7 @@ export function CarparkMapSvg({
   title,
   idPrefix = "map",
   route,
+  walkPath,
   selectedKey,
   onSlotSelect,
   slotLabel,
@@ -234,6 +313,8 @@ export function CarparkMapSvg({
   title: string;
   idPrefix?: string;
   route?: Point[] | null;
+  /** Walking path from the slot to the nearest walk-in entrance. */
+  walkPath?: Point[] | null;
   selectedKey?: string | null;
   /** When set, each slot becomes a keyboard-reachable button. Client components only. */
   onSlotSelect?: (slotKey: string) => void;
@@ -249,6 +330,7 @@ export function CarparkMapSvg({
       <MapDefs idPrefix={idPrefix} />
       <rect width={layout.width} height={layout.height} fill={COLORS.ground} />
       <LayoutLayers layout={layout} idPrefix={idPrefix} selectedKey={selectedKey} />
+      {walkPath ? <WalkLayer path={walkPath} /> : null}
       {route ? <RouteLayer route={route} idPrefix={idPrefix} /> : null}
       {onSlotSelect
         ? layout.slots.map((s) => (
@@ -278,7 +360,7 @@ export function CarparkMapSvg({
   );
 }
 
-export function MapLegend({ showRoute = false }: { showRoute?: boolean } = {}) {
+export function MapLegend({ showRoute = false, showWalk = false }: { showRoute?: boolean; showWalk?: boolean } = {}) {
   const items: [string, ReactNode][] = [
     ["Entry gate (boom gate)", <span key="e" className="inline-block h-3 w-3 rounded-sm bg-green-600" />],
     ["Exit gate", <span key="x" className="inline-block h-3 w-3 rounded-sm bg-red-600" />],
@@ -287,6 +369,9 @@ export function MapLegend({ showRoute = false }: { showRoute?: boolean } = {}) {
     ["Buffer slot", <span key="b" className="inline-block h-3 w-3 rounded-sm border border-dashed border-amber-700 bg-amber-100" />],
     ["Unavailable", <span key="u" className="inline-block h-3 w-3 rounded-sm border border-slate-500 bg-slate-300" />],
     ["Obstacle", <span key="o" className="inline-block h-3 w-3 rounded-sm bg-slate-800" />],
+    ["Mall entrance", <span key="m" className="inline-block h-3 w-3 rounded bg-violet-600" />],
+    ["Lift", <span key="l" className="inline-block h-3 w-3 rounded bg-sky-600" />],
+    ["Escalator", <span key="k" className="inline-block h-3 w-3 rounded bg-teal-600" />],
   ];
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
@@ -302,6 +387,11 @@ export function MapLegend({ showRoute = false }: { showRoute?: boolean } = {}) {
       {showRoute ? (
         <li className="flex items-center gap-1.5">
           <span className="inline-block h-1 w-4 rounded-full bg-amber-500" /> Route
+        </li>
+      ) : null}
+      {showWalk ? (
+        <li className="flex items-center gap-1.5">
+          <span className="inline-block w-4 border-t-2 border-dashed border-violet-600" /> Walk to the nearest entrance
         </li>
       ) : null}
     </ul>
